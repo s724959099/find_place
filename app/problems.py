@@ -120,7 +120,7 @@ def _upstream(request: Request, error: UpstreamError) -> JSONResponse:
 
 
 def _unexpected(request: Request, error: Exception) -> JSONResponse:
-    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    # No logging here: Starlette re-raises after sending this, so the server logs the traceback.
     return problem_response(500, "internal_error", "Something went wrong on our side.")
 
 

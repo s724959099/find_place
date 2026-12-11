@@ -12,6 +12,7 @@ from app.config import Settings
 from app.db import User
 from app.problems import ApiProblem
 from app.rate_limit import RateLimiter
+from app.schemas import LookupRequest
 from app.service import Services
 
 BEARER = {"WWW-Authenticate": "Bearer"}
@@ -76,5 +77,10 @@ def limit_logins(request: Request, form: LoginForm) -> None:
     _hit(request.app.state.login_limiter, f"login:{form.username.lower()}")
 
 
-def limit_lookups(request: Request, user: CurrentUser) -> None:
+def _counted_lookup(request: Request, user: CurrentUser, body: LookupRequest) -> LookupRequest:
+    """Counts a lookup only after the body validated, so a rejected URL costs no quota."""
     _hit(request.app.state.lookup_limiter, f"lookup:{user.id}")
+    return body
+
+
+CountedLookup = Annotated[LookupRequest, Depends(_counted_lookup)]

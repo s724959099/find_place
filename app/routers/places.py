@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends
+from typing import Any
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from app import problems
-from app.deps import CurrentUser, DbDep, ServicesDep, SettingsDep, limit_lookups
+from app.deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
 from app.ig_url import parse_post_url
-from app.schemas import LookupRequest, LookupResponse, LookupResult
+from app.schemas import LookupResponse, LookupResult, NotFoundResult
 from app.service import run_lookup
 
 router = APIRouter(prefix="/places", tags=["places"])
@@ -12,16 +15,16 @@ router = APIRouter(prefix="/places", tags=["places"])
 @router.post(
     "/lookup",
     summary="Find the place an Instagram post is about",
-    dependencies=[Depends(limit_lookups)],
+    response_model=LookupResponse,
     responses=problems.responses(401, 404, 422, 429, 502),
 )
 def lookup_place(
-    body: LookupRequest,
+    body: CountedLookup,
     user: CurrentUser,
     db: DbDep,
     services: ServicesDep,
     settings: SettingsDep,
-) -> LookupResponse:
+) -> LookupResponse | JSONResponse:
     """`200` with the place, or a `404` problem (`place_not_found` / `post_unavailable`).
 
     Both are stored in your history; the same post within 24 hours is answered from it.
@@ -31,4 +34,21 @@ def lookup_place(
         return LookupResponse(
             **outcome.result.model_dump(), lookup_id=outcome.lookup_id, cached=outcome.cached
         )
-    raise outcome.result.problem(outcome.lookup_id, outcome.cached)
+    return JSONResponse(
+        not_found_problem(outcome.result, outcome.lookup_id, outcome.cached),
+        status_code=404,
+        media_type=problems.MEDIA_TYPE,
+    )
+
+
+def not_found_problem(result: NotFoundResult, lookup_id: int, cached: bool) -> dict[str, Any]:
+    """The 404 problem body for a lookup that found no place."""
+    return problems.problem_body(
+        404,
+        result.code,
+        result.reason,
+        lookup_id=lookup_id,
+        shortcode=result.shortcode,
+        cached=cached,
+        stages=result.stages,
+    )

@@ -1,13 +1,18 @@
 """HTTP contract: every error is RFC 9457 problem+json; history is paginated and readable."""
 
+import json
 from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.db import Lookup
+from app.main import create_app
 from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 PROBLEM = "application/problem+json"
@@ -168,3 +173,74 @@ def test_timestamps_carry_utc_offset(client: TestClient, alice: dict[str, str]) 
     created_at = client.get("/lookups", headers=alice).json()["items"][0]["created_at"]
 
     assert datetime.fromisoformat(created_at).utcoffset() == UTC.utcoffset(None)
+
+
+def test_rejected_urls_do_not_use_up_the_lookup_quota(
+    client: TestClient, alice: dict[str, str], settings: Settings
+) -> None:
+    settings.lookup_rate_per_minute = 1
+
+    bad = client.post("/places/lookup", json={"url": "https://example.com/"}, headers=alice)
+    good = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert (bad.status_code, good.status_code) == (422, 200)
+
+
+def test_validation_problem_does_not_echo_the_input(
+    client: TestClient, alice: dict[str, str]
+) -> None:
+    url = "https://example.com/secret-looking-path"
+
+    response = client.post("/places/lookup", json={"url": url}, headers=alice)
+
+    assert url not in response.text
+    assert all(set(e) == {"loc", "msg", "type"} for e in response.json()["errors"])
+
+
+def test_lookups_stored_before_problem_json_still_load(
+    client: TestClient, alice: dict[str, str], settings: Settings, fetcher: FakeFetcher
+) -> None:
+    alice_id = 1
+    old_body = {
+        "detail": "place_not_found",
+        "shortcode": "C-jfnszynMf",
+        "reason": "no stage found a place in the post",
+        "stages": [],
+    }
+    engine = create_engine(settings.database_url)
+    with Session(engine) as db:
+        db.add(
+            Lookup(
+                user_id=alice_id,
+                shortcode="C-jfnszynMf",
+                status_code=404,
+                response_json=json.dumps(old_body),
+            )
+        )
+        db.commit()
+
+    record = client.get("/lookups/1", headers=alice)
+    repeat = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert (record.status_code, record.json()["response"]["code"]) == (200, "place_not_found")
+    problem(repeat, 404, "place_not_found")
+    assert (repeat.json()["cached"], fetcher.calls) == (True, [])
+
+
+def test_swagger_documents_errors_as_problem_json(client: TestClient) -> None:
+    responses = client.get("/openapi.json").json()["paths"]["/places/lookup"]["post"]["responses"]
+
+    assert {s: list(r["content"]) for s, r in responses.items() if s != "200"} == {
+        s: [PROBLEM] for s in ("401", "404", "422", "429", "502")
+    }
+
+
+def test_app_survives_a_second_startup_with_its_own_clients(settings: Settings) -> None:
+    app = create_app(settings)
+    with TestClient(app):
+        pass
+
+    with TestClient(app) as client:
+        services = client.app.state.services
+        assert not services.finder._http.is_closed
+        assert not services.places._http.is_closed
