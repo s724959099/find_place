@@ -38,18 +38,20 @@ class PostMedia:
 def fetch_post(
     shortcode: str, workdir: Path, interval: float, max_frames: int, max_video_seconds: int
 ) -> PostMedia:
-    options = {
-        "quiet": True,
-        "noprogress": True,
-        "no_warnings": True,
-        "noplaylist": True,
-        "socket_timeout": 20,
-        "max_filesize": MAX_DOWNLOAD_BYTES,
-        "format": "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b",
-        "outtmpl": str(workdir / "video.%(ext)s"),
-        "merge_output_format": "mp4",
-    }
-    with yt_dlp.YoutubeDL(options) as ydl:  # pyright: ignore[reportArgumentType]
+    # Passed as a literal so the type checker matches each key against yt-dlp's typed options.
+    with yt_dlp.YoutubeDL(
+        {
+            "quiet": True,
+            "noprogress": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "socket_timeout": 20,
+            "max_filesize": MAX_DOWNLOAD_BYTES,
+            "format": "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b",
+            "outtmpl": str(workdir / "video.%(ext)s"),
+            "merge_output_format": "mp4",
+        }
+    ) as ydl:
         try:
             info = ydl.extract_info(canonical_post_url(shortcode), download=False)
         except DownloadError as error:

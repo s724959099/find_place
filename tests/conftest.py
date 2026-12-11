@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic_settings import SettingsConfigDict
 
 from app.ai import Candidate
 from app.config import Settings
@@ -100,6 +101,12 @@ CAPTION_HIT = Candidate(
 )
 
 
+class IsolatedSettings(Settings):
+    """Ignores the developer's .env, so a test sees only the values it passes."""
+
+    model_config = SettingsConfigDict(env_file=None)
+
+
 @pytest.fixture
 def settings(tmp_path: Path, request: pytest.FixtureRequest) -> Settings:
     """``@pytest.mark.settings(field=value)`` overrides fields; the app reads them at startup."""
@@ -111,8 +118,7 @@ def settings(tmp_path: Path, request: pytest.FixtureRequest) -> Settings:
         "lookup_rate_per_minute": 100,
         "login_rate_per_minute": 100,
     } | (marker.kwargs if marker else {})
-    # _env_file is a pydantic-settings init option missing from the typed signature.
-    return Settings(_env_file=None, **fields)  # pyright: ignore[reportCallIssue]
+    return IsolatedSettings.model_validate(fields)
 
 
 @pytest.fixture

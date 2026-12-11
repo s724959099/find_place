@@ -9,7 +9,15 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
 from app.config import Settings
-from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login, make_app
+from tests.conftest import (
+    SAMPLE_URL,
+    FakeFetcher,
+    FakeFinder,
+    FakePlaces,
+    IsolatedSettings,
+    login,
+    make_app,
+)
 
 
 def test_demo_user_gets_bearer_token(client: TestClient) -> None:
@@ -111,13 +119,11 @@ def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
 
 def test_example_demo_passwords_refuse_to_start() -> None:
     with pytest.raises(ValidationError, match="example"):
-        Settings(
-            _env_file=None,  # pyright: ignore[reportCallIssue]
-            jwt_secret="x" * 40,
-            demo_users="alice:change-me-alice,bob:change-me-bob",
+        IsolatedSettings.model_validate(
+            {"jwt_secret": "x" * 40, "demo_users": "alice:change-me-alice,bob:change-me-bob"}
         )
 
 
 def test_short_jwt_secret_refuses_to_start() -> None:
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, jwt_secret="too-short")  # pyright: ignore[reportCallIssue]
+        IsolatedSettings.model_validate({"jwt_secret": "too-short"})
