@@ -15,7 +15,7 @@ from dataclasses import dataclass
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
     ("OpenRouter API key", re.compile(r"sk-or-v1-[0-9a-f]{32,}")),
-    ("OpenAI-style API key", re.compile(r"sk-(?:proj-)?[A-Za-z0-9_\-]{32,}")),
+    ("OpenAI-style API key", re.compile(r"sk-(?!or-)(?:proj-)?[A-Za-z0-9_\-]{32,}")),
     ("Private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")),
 )

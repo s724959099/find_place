@@ -1,5 +1,6 @@
 """The pre-commit secret scan must block real-looking keys and any .env file."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -13,8 +14,13 @@ FAKE_GOOGLE_KEY = "AIza" + "Sy" + "A" * 33
 FAKE_OPENROUTER_KEY = "sk-or-v1-" + "0123456789abcdef" * 4
 
 
+# Git hooks export GIT_DIR / GIT_INDEX_FILE. Inherited by these subprocesses, they would make
+# the throwaway repo's `git add` write into the real repository's index instead.
+ISOLATED_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=ISOLATED_ENV)
 
 
 @pytest.fixture
@@ -29,6 +35,7 @@ def _scan_staged(repo: Path) -> subprocess.CompletedProcess[str]:
         cwd=repo,
         capture_output=True,
         text=True,
+        env=ISOLATED_ENV,
     )
 
 

@@ -13,3 +13,4 @@ scope:
 |類別|錯在哪、該怎麼做|擋住它的|
 |---|---|---|
 |`missing-optional-extras`|第三方工具在 CLI 能跑、在專案 venv 不能跑時，先比對兩邊的 optional libraries（yt-dlp -v），不要先猜版本|還沒有|
+|`hook-env-leak`|在 git hook 裡跑的測試若呼叫 git，subprocess 要去掉所有 GIT_* 環境變數；修完用 GIT_DIR=真 repo 重跑一次證明 index 不變|還沒有|
