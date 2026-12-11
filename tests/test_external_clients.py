@@ -94,7 +94,7 @@ def test_reasoning_is_kept_out_of_the_answer_budget() -> None:
 
     openrouter(rec).judge_caption("x")
 
-    assert rec.body["reasoning"] == {"exclude": True, "effort": "low"}
+    assert rec.body["reasoning"] == {"enabled": False}
 
 
 def test_frames_are_sent_as_jpeg_images_and_index_is_returned() -> None:

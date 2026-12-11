@@ -109,8 +109,8 @@ class OpenRouterClient:
             "model": model,
             "temperature": 0,
             "max_tokens": 1000,
-            # Reasoning models would otherwise spend the token budget thinking and return "".
-            "reasoning": {"exclude": True, "effort": "low"},
+            # Thinking off: qwen3.7-flash otherwise spends all max_tokens thinking, returns ""
+            "reasoning": {"enabled": False},
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": RULES},
