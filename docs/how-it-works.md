@@ -64,7 +64,7 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 
 ## 4. 存檔、快取與回應
 
-- 每筆查詢存進 SQLite 的 `lookups` 表，綁定使用者；`GET /lookups/{id}` 用「編號 + 本人」一起查。
+- 每筆查詢存進 SQLite 的 `lookups` 表，綁定使用者；`GET /lookups/{id}` 用「編號 + 本人」一起查。紀錄本身存在就回 `200`，當時查詢的結果（200 或 404）放在 `status_code` 與 `response`。
 - 同一人 24 小時內查同一篇，直接回上次結果（`cached: true`），不重抓 IG、不重付模型費。IG 擋抓取造成的 `post_unavailable` 不快取，下次會重試。
 
 ## 資料模型
@@ -83,6 +83,9 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 | `app/ai.py` | OpenRouter 三種呼叫與 JSON 解析 |
 | `app/locate.py` | 分關流程與原文比對 |
 | `app/places.py` | Google Places 呼叫 |
-| `app/service.py` | 一次查詢的完整流程與快取 |
-| `app/auth.py` | 登入、權杖、示範帳號 |
-| `app/main.py` | 路由、Swagger、錯誤處理 |
+| `app/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
+| `app/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
+| `app/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
+| `app/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
+| `app/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
+| `app/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |

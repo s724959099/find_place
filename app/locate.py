@@ -11,10 +11,12 @@ follows is their check.
 
 import re
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.ai import Candidate
 from app.media import PostMedia
+
+Stage = Literal["caption", "frames", "audio"]
 
 
 class AddressFinder(Protocol):
@@ -29,7 +31,7 @@ class AddressFinder(Protocol):
 
 @dataclass
 class StageReport:
-    stage: str
+    stage: Stage
     model: str
     ran: bool = False
     hit: bool = False
@@ -38,7 +40,7 @@ class StageReport:
 @dataclass
 class LocateResult:
     candidate: Candidate | None
-    found_by: str | None
+    found_by: Stage | None
     stages: list[StageReport] = field(default_factory=list)
 
 

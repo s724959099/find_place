@@ -58,6 +58,9 @@ class OpenRouterClient:
         self.audio_model = audio_model
         self._http = http or httpx.Client(timeout=TIMEOUT)
 
+    def close(self) -> None:
+        self._http.close()
+
     def judge_caption(self, caption: str) -> Candidate | None:
         parts = [{"type": "text", "text": f"Instagram post caption:\n\n{caption}"}]
         return self._candidate(self._ask(self.caption_model, parts))

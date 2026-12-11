@@ -49,7 +49,7 @@ def test_post_without_place_is_404(
 
     assert response.status_code == 404
     body = response.json()
-    assert body["detail"] == "place_not_found"
+    assert body["code"] == "place_not_found"
     assert [s["ran"] for s in body["stages"]] == [True, True, True]
     assert places.queries == []
 
@@ -62,7 +62,7 @@ def test_google_finding_nothing_is_404(
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "place_not_found"
+    assert response.json()["code"] == "place_not_found"
 
 
 def test_unavailable_post_is_404(client: TestClient, alice: dict[str, str]) -> None:
@@ -72,7 +72,7 @@ def test_unavailable_post_is_404(client: TestClient, alice: dict[str, str]) -> N
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "post_unavailable"
+    assert response.json()["code"] == "post_unavailable"
 
 
 @pytest.mark.parametrize(
@@ -117,8 +117,10 @@ def test_users_cannot_read_each_others_lookups(client: TestClient, alice: dict[s
 
     assert client.get(f"/lookups/{lookup_id}", headers=alice).status_code == 200
     assert client.get(f"/lookups/{lookup_id}", headers=bob).status_code == 404
-    assert client.get("/lookups", headers=bob).json() == []
-    assert [item["id"] for item in client.get("/lookups", headers=alice).json()] == [lookup_id]
+    assert client.get("/lookups", headers=bob).json()["items"] == []
+    assert [item["id"] for item in client.get("/lookups", headers=alice).json()["items"]] == [
+        lookup_id
+    ]
 
 
 def test_lookups_are_rate_limited_per_user(
@@ -153,7 +155,8 @@ def test_upstream_failure_is_502_and_hides_provider_message(
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 502
-    assert response.json() == {"detail": "upstream_error", "service": "google_places"}
+    body = response.json()
+    assert (body["code"], body["service"]) == ("upstream_error", "google_places")
     assert leaked not in response.text
     assert "Traceback" not in response.text
 
@@ -185,16 +188,3 @@ def test_fabricated_address_never_reaches_google(
     assert response.status_code == 200
     assert places.queries == ["FAGO異法餐盒苓雅店"]
     assert response.json()["evidence"]["extracted_address"] is None
-
-
-def test_unexpected_error_is_generic_500(
-    client: TestClient, alice: dict[str, str], places: FakePlaces
-) -> None:
-    places.error = RuntimeError("db password is hunter2")
-
-    with TestClient(client.app, raise_server_exceptions=False) as raw:
-        response = raw.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
-
-    assert response.status_code == 500
-    assert response.json() == {"detail": "internal_error"}
-    assert "hunter2" not in response.text

@@ -48,13 +48,20 @@ uv run uvicorn app.main:create_app --factory
 
 ### 異常
 
+所有錯誤都是 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem 文件（`application/problem+json`），程式用 `code` 判斷，`detail` 是給人看的說明：
+
+```json
+{"type": "about:blank", "title": "Not Found", "status": 404, "code": "place_not_found",
+ "detail": "No stage found a place in the post.", "lookup_id": 3, "stages": [...]}
+```
+
 | 操作 | 預期 |
 |---|---|
-| 沒按 Authorize 就呼叫 lookup | `401` |
-| `url` 填 `http://127.0.0.1/p/abc12/` 或 `https://instagram.com.evil.com/p/abc12/` | `422`，伺服器沒有對外發出任何請求 |
-| 貼文沒提到任何地點 | `404`，`detail: place_not_found`，`stages` 列出三關都跑過 |
-| 一分鐘內送超過 `LOOKUP_RATE_PER_MINUTE`（預設 5）次 | `429`，帶 `Retry-After` |
-| 用 bob 登入讀 alice 的 `GET /lookups/{id}` | `404`（看不出那筆存不存在） |
+| 沒按 Authorize 就呼叫 lookup | `401`，`code: not_authenticated` |
+| `url` 填 `http://127.0.0.1/p/abc12/` 或 `https://instagram.com.evil.com/p/abc12/` | `422`，`code: validation_error`，`errors` 指出 `body.url`；伺服器沒有對外發出任何請求 |
+| 貼文沒提到任何地點 | `404`，`code: place_not_found`，`stages` 列出三關都跑過 |
+| 一分鐘內送超過 `LOOKUP_RATE_PER_MINUTE`（預設 5）次 | `429`，`code: rate_limited`，帶 `Retry-After` |
+| 用 bob 登入讀 alice 的 `GET /lookups/{id}` | `404`，`code: lookup_not_found`（看不出那筆存不存在） |
 
 ## 測試
 
@@ -68,13 +75,13 @@ sh scripts/verify.sh   # ruff lint + format check + pytest + 全 repo 金鑰掃�
 
 | 方法 | 路徑 | 說明 |
 |---|---|---|
-| POST | `/auth/token` | 帳號密碼換 Bearer 權杖（30 分鐘） |
+| POST | `/auth/token` | 帳號密碼換 Bearer 權杖；回應帶 `expires_in`（秒，預設 30 分鐘） |
 | POST | `/places/lookup` | IG 網址 → 地點；200 / 401 / 404 / 422 / 429 / 502 |
-| GET | `/lookups` | 自己的查詢紀錄 |
-| GET | `/lookups/{id}` | 自己的一筆查詢結果 |
+| GET | `/lookups?limit=20&offset=0` | 自己的查詢紀錄，新的在前；回 `{items, total, limit, offset}`，`limit` 最多 100 |
+| GET | `/lookups/{id}` | 自己的一筆紀錄，一律 `200`；`status_code` 是當時查詢回的 200 或 404，`response` 是當時的完整回應 |
 | GET | `/health` | 存活檢查 |
 
-`502` 代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填、模型沒有回答），和「找不到地點」的 `404` 分開。
+`502`（`code: upstream_error`）代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填、模型沒有回答），和「找不到地點」的 `404` 分開。時間欄位一律是 UTC，帶 `Z` 結尾（例如 `2026-12-11T14:15:15Z`）。
 
 ## 已知限制
 
