@@ -1,11 +1,12 @@
 """FastAPI dependencies: typed access to settings, DB, services, the current user and limits."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.auth import InvalidToken, user_from_token
 from app.config import Settings
@@ -19,22 +20,45 @@ BEARER = {"WWW-Authenticate": "Bearer"}
 # auto_error=False: a missing token becomes our own 401 problem, not FastAPI's default body.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
 
-
-def _settings(request: Request) -> Settings:
-    return request.app.state.settings
+RESOURCES = "resources"
 
 
-def _services(request: Request) -> Services:
-    return request.app.state.services
+@dataclass(frozen=True)
+class Resources:
+    """Everything the lifespan builds for requests to share; request.state[RESOURCES]."""
+
+    settings: Settings
+    sessions: sessionmaker[Session]
+    services: Services
+    lookup_limiter: RateLimiter
+    login_limiter: RateLimiter
+    login_client_limiter: RateLimiter
 
 
-def _db(request: Request) -> Iterator[Session]:
-    with request.app.state.sessions() as db:
+def _resources(request: Request) -> Resources:
+    # The one untyped read: everything else gets Resources through this dependency.
+    return getattr(request.state, RESOURCES)
+
+
+ResourcesDep = Annotated[Resources, Depends(_resources)]
+
+
+def _settings(resources: ResourcesDep) -> Settings:
+    return resources.settings
+
+
+def get_services(resources: ResourcesDep) -> Services:
+    """Public so tests can replace it with ``app.dependency_overrides``."""
+    return resources.services
+
+
+def _db(resources: ResourcesDep) -> Iterator[Session]:
+    with resources.sessions() as db:
         yield db
 
 
 SettingsDep = Annotated[Settings, Depends(_settings)]
-ServicesDep = Annotated[Services, Depends(_services)]
+ServicesDep = Annotated[Services, Depends(get_services)]
 DbDep = Annotated[Session, Depends(_db)]
 LoginForm = Annotated[OAuth2PasswordRequestForm, Depends()]
 
@@ -70,16 +94,18 @@ def _hit(limiter: RateLimiter, key: str) -> None:
         raise rate_limited(retry_after)
 
 
-def limit_logins(request: Request, form: LoginForm) -> None:
+def limit_logins(request: Request, resources: ResourcesDep, form: LoginForm) -> None:
     """Per client address (stops username spraying), then per username (stops guessing)."""
     client = request.client.host if request.client else "unknown"
-    _hit(request.app.state.login_client_limiter, f"login-client:{client}")
-    _hit(request.app.state.login_limiter, f"login:{form.username.lower()}")
+    _hit(resources.login_client_limiter, f"login-client:{client}")
+    _hit(resources.login_limiter, f"login:{form.username.lower()}")
 
 
-def _counted_lookup(request: Request, user: CurrentUser, body: LookupRequest) -> LookupRequest:
+def _counted_lookup(
+    resources: ResourcesDep, user: CurrentUser, body: LookupRequest
+) -> LookupRequest:
     """Counts a lookup only after the body validated, so a rejected URL costs no quota."""
-    _hit(request.app.state.lookup_limiter, f"lookup:{user.id}")
+    _hit(resources.lookup_limiter, f"lookup:{user.id}")
     return body
 
 

@@ -2,10 +2,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.ai import Candidate
 from app.config import Settings
+from app.deps import get_services
 from app.main import create_app
 from app.media import PostMedia, PostUnavailable
 from app.places import Place
@@ -99,15 +101,17 @@ CAPTION_HIT = Candidate(
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
-    return Settings(
-        _env_file=None,
-        jwt_secret="test-secret-" + "x" * 40,
-        demo_users="alice:pw-alice,bob:pw-bob",
-        database_url=f"sqlite:///{tmp_path / 'test.db'}",
-        lookup_rate_per_minute=100,
-        login_rate_per_minute=100,
-    )
+def settings(tmp_path: Path, request: pytest.FixtureRequest) -> Settings:
+    """``@pytest.mark.settings(field=value)`` overrides fields; the app reads them at startup."""
+    marker = request.node.get_closest_marker("settings")
+    fields = {
+        "jwt_secret": "test-secret-" + "x" * 40,
+        "demo_users": "alice:pw-alice,bob:pw-bob",
+        "database_url": f"sqlite:///{tmp_path / 'test.db'}",
+        "lookup_rate_per_minute": 100,
+        "login_rate_per_minute": 100,
+    } | (marker.kwargs if marker else {})
+    return Settings(_env_file=None, **fields)
 
 
 @pytest.fixture
@@ -126,11 +130,20 @@ def places() -> FakePlaces:
 
 
 @pytest.fixture
-def client(
-    settings: Settings, fetcher: FakeFetcher, finder: FakeFinder, places: FakePlaces
-) -> Iterator[TestClient]:
-    app = create_app(settings, Services(fetch=fetcher, finder=finder, places=places))
-    with TestClient(app) as test_client:
+def services(fetcher: FakeFetcher, finder: FakeFinder, places: FakePlaces) -> Services:
+    """What every request gets as its external services; tests may swap fields."""
+    return Services(fetch=fetcher, finder=finder, places=places)
+
+
+def make_app(settings: Settings, services: Services) -> FastAPI:
+    app = create_app(settings)
+    app.dependency_overrides[get_services] = lambda: services
+    return app
+
+
+@pytest.fixture
+def client(settings: Settings, services: Services) -> Iterator[TestClient]:
+    with TestClient(make_app(settings, services)) as test_client:
         yield test_client
 
 

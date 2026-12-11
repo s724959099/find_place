@@ -24,7 +24,8 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q --strict-markers"
+markers = ["settings(**fields): override Settings fields before the app starts"]
 
 [tool.ruff]
 line-length = 100

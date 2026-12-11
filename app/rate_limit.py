@@ -15,7 +15,7 @@ MAX_TRACKED_KEYS = 10_000
 
 
 class RateLimiter:
-    def __init__(self, limit: Callable[[], int], clock: Callable[[], float] = time.monotonic):
+    def __init__(self, limit: int, clock: Callable[[], float] = time.monotonic):
         self._limit = limit
         self._clock = clock
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -30,7 +30,7 @@ class RateLimiter:
             hits = self._hits[key]
             while hits and now - hits[0] >= WINDOW_SECONDS:
                 hits.popleft()
-            if len(hits) >= self._limit():
+            if len(hits) >= self._limit:
                 return max(1, math.ceil(WINDOW_SECONDS - (now - hits[0])))
             hits.append(now)
             return None

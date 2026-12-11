@@ -5,9 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai import Candidate
-from app.config import Settings
 from app.errors import UpstreamError
 from app.places import GooglePlacesClient
+from app.service import Services
 from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 
@@ -65,9 +65,10 @@ def test_google_finding_nothing_is_404(
     assert response.json()["code"] == "place_not_found"
 
 
-def test_unavailable_post_is_404(client: TestClient, alice: dict[str, str]) -> None:
-    app_fetcher = FakeFetcher(unavailable=True)
-    client.app.state.services.fetch = app_fetcher
+def test_unavailable_post_is_404(
+    client: TestClient, alice: dict[str, str], services: Services
+) -> None:
+    services.fetch = FakeFetcher(unavailable=True)
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
@@ -123,10 +124,8 @@ def test_users_cannot_read_each_others_lookups(client: TestClient, alice: dict[s
     ]
 
 
-def test_lookups_are_rate_limited_per_user(
-    client: TestClient, alice: dict[str, str], settings: Settings
-) -> None:
-    settings.lookup_rate_per_minute = 2
+@pytest.mark.settings(lookup_rate_per_minute=2)
+def test_lookups_are_rate_limited_per_user(client: TestClient, alice: dict[str, str]) -> None:
 
     statuses = [
         client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).status_code
@@ -141,14 +140,14 @@ def test_lookups_are_rate_limited_per_user(
 
 
 def test_upstream_failure_is_502_and_hides_provider_message(
-    client: TestClient, alice: dict[str, str]
+    client: TestClient, alice: dict[str, str], services: Services
 ) -> None:
     leaked = "AIza" + "Sy-real-looking-key-in-provider-error"  # split: no key-shaped literal
 
     def google(request: httpx.Request) -> httpx.Response:
         return httpx.Response(403, json={"error": {"message": f"API key {leaked} is invalid"}})
 
-    client.app.state.services.places = GooglePlacesClient(
+    services.places = GooglePlacesClient(
         leaked, http=httpx.Client(transport=httpx.MockTransport(google))
     )
 
