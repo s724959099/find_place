@@ -1,0 +1,15 @@
+---
+name: lessons
+description: 這個 repo 犯過、還沒有檢查擋住的錯；第一次改檔前載入。次數是 .omp/lessons/<類別>/ 的檔案數，已有檢查擋的列在 .omp/lessons/guarded.md
+condition:
+  - ".*"
+scope:
+  - "tool:edit"
+  - "tool:write"
+  - "tool:bash"
+---
+# 這個 repo 犯過的錯
+
+|類別|錯在哪、該怎麼做|擋住它的|
+|---|---|---|
+|`missing-optional-extras`|第三方工具在 CLI 能跑、在專案 venv 不能跑時，先比對兩邊的 optional libraries（yt-dlp -v），不要先猜版本|還沒有|

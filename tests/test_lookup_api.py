@@ -1,0 +1,162 @@
+"""POST /places/lookup: URL in, place out, 404 otherwise."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.errors import UpstreamError
+from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
+
+
+@pytest.fixture
+def alice(client: TestClient) -> dict[str, str]:
+    return login(client, "alice", "pw-alice")
+
+
+def test_sample_post_returns_place(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
+) -> None:
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["shortcode"] == "C-jfnszynMf"
+    assert body["cached"] is False
+    assert "苓雅區光華一路164號" in body["place"]["address"]
+    assert body["place"]["latitude"] == pytest.approx(22.6205)
+    assert body["place"]["google_place_id"] == "ChIJ-sample"
+    assert body["found_by"] == "caption"
+    assert body["evidence"]["text"] == "📍高雄市苓雅區光華一路164號"
+    assert body["media"] == {"caption_chars": 84, "frames": 2, "audio_seconds": 57.9}
+    assert [(s["stage"], s["ran"], s["hit"]) for s in body["stages"]] == [
+        ("caption", True, True),
+        ("frames", False, False),
+        ("audio", False, False),
+    ]
+    assert finder.calls == ["caption"]
+    assert places.queries == ["FAGO異法餐盒苓雅店 高雄市苓雅區光華一路164號"]
+
+
+def test_post_without_place_is_404(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
+) -> None:
+    finder.results.update(caption=None, frames=None, audio=None)
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 404
+    body = response.json()
+    assert body["detail"] == "place_not_found"
+    assert [s["ran"] for s in body["stages"]] == [True, True, True]
+    assert places.queries == []
+
+
+def test_google_finding_nothing_is_404(
+    client: TestClient, alice: dict[str, str], places: FakePlaces
+) -> None:
+    places.place = None
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "place_not_found"
+
+
+def test_unavailable_post_is_404(client: TestClient, alice: dict[str, str]) -> None:
+    app_fetcher = FakeFetcher(unavailable=True)
+    client.app.state.services.fetch = app_fetcher
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "post_unavailable"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/p/C-jfnszynMf/",
+        "https://www.instagram.com/marcohu1216/",
+        "http://127.0.0.1/p/C-jfnszynMf/",
+        "https://instagram.com.evil.com/p/C-jfnszynMf/",
+    ],
+)
+def test_bad_urls_are_422_and_never_fetched(
+    client: TestClient, alice: dict[str, str], fetcher: FakeFetcher, url: str
+) -> None:
+    response = client.post("/places/lookup", json={"url": url}, headers=alice)
+
+    assert response.status_code == 422
+    assert fetcher.calls == []
+
+
+def test_repeat_lookup_returns_cached_result_without_refetching(
+    client: TestClient, alice: dict[str, str], fetcher: FakeFetcher
+) -> None:
+    first = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    second = client.post(
+        "/places/lookup",
+        json={"url": "https://instagram.com/reel/C-jfnszynMf?igsh=x"},
+        headers=alice,
+    )
+
+    assert first.status_code == second.status_code == 200
+    assert second.json()["cached"] is True
+    assert second.json()["place"] == first.json()["place"]
+    assert fetcher.calls == ["C-jfnszynMf"]
+
+
+def test_users_cannot_read_each_others_lookups(client: TestClient, alice: dict[str, str]) -> None:
+    lookup_id = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).json()[
+        "lookup_id"
+    ]
+    bob = login(client, "bob", "pw-bob")
+
+    assert client.get(f"/lookups/{lookup_id}", headers=alice).status_code == 200
+    assert client.get(f"/lookups/{lookup_id}", headers=bob).status_code == 404
+    assert client.get("/lookups", headers=bob).json() == []
+    assert [item["id"] for item in client.get("/lookups", headers=alice).json()] == [lookup_id]
+
+
+def test_lookups_are_rate_limited_per_user(
+    client: TestClient, alice: dict[str, str], settings: Settings
+) -> None:
+    settings.lookup_rate_per_minute = 2
+
+    statuses = [
+        client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).status_code
+        for _ in range(3)
+    ]
+    bob_status = client.post(
+        "/places/lookup", json={"url": SAMPLE_URL}, headers=login(client, "bob", "pw-bob")
+    ).status_code
+
+    assert statuses == [200, 200, 429]
+    assert bob_status == 200
+
+
+def test_upstream_failure_is_502_without_leaking_details(
+    client: TestClient, alice: dict[str, str], places: FakePlaces, settings: Settings
+) -> None:
+    places.error = UpstreamError("google_places", 403)
+    settings.google_maps_api_key = settings.google_maps_api_key.__class__("AIza-test-key")
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "upstream_error", "service": "google_places"}
+    assert "AIza" not in response.text
+    assert "Traceback" not in response.text
+
+
+def test_unexpected_error_is_generic_500(
+    client: TestClient, alice: dict[str, str], places: FakePlaces
+) -> None:
+    places.error = RuntimeError("db password is hunter2")
+
+    with TestClient(client.app, raise_server_exceptions=False) as raw:
+        response = raw.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "internal_error"}
+    assert "hunter2" not in response.text
