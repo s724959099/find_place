@@ -94,7 +94,8 @@ def test_env_example_with_empty_values_passes(repo: Path) -> None:
 def test_installed_pre_commit_hook_blocks_a_real_commit(repo: Path) -> None:
     root = SCRIPT.parents[1]
     (repo / "scripts").mkdir()
-    (repo / "scripts" / "check_secrets.py").write_text(SCRIPT.read_text())
+    for script in ("check_secrets.py", "verify.sh"):
+        (repo / "scripts" / script).write_text((root / "scripts" / script).read_text())
     (repo / ".githooks").mkdir()
     hook = repo / ".githooks" / "pre-commit"
     hook.write_text((root / ".githooks" / "pre-commit").read_text())

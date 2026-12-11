@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
@@ -26,6 +27,13 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
 markers = ["settings(**fields): override Settings fields before the app starts"]
+
+[tool.pyright]
+include = ["app", "tests", "scripts"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
 
 [tool.ruff]
 line-length = 100
