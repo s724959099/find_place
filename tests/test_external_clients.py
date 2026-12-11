@@ -67,10 +67,34 @@ def test_caption_judge_uses_jev_and_parses_fenced_json() -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ['{"has_place": false}', "I could not find anything.", '{"has_place": true}', ""],
+    ['{"has_place": false}', "I could not find anything.", '{"has_place": true}'],
 )
 def test_no_place_or_unusable_answer_is_none(content: str) -> None:
     assert openrouter(Recorder(content)).judge_caption("今天吃什麼") is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"choices": [{"message": {"content": None}, "finish_reason": "length"}]},
+        {"choices": [{"message": {"content": ""}, "finish_reason": "stop"}]},
+        {"choices": [{"message": {"content": '{"has_pl'}, "finish_reason": "length"}]},
+        {"error": {"message": "provider overloaded", "code": 502}},
+    ],
+)
+def test_empty_truncated_or_error_body_with_http_200_is_upstream_error(body: dict) -> None:
+    client = openrouter(lambda request: httpx.Response(200, json=body))
+
+    with pytest.raises(UpstreamError):
+        client.judge_caption("📍高雄市苓雅區光華一路164號")
+
+
+def test_reasoning_is_kept_out_of_the_answer_budget() -> None:
+    rec = Recorder('{"has_place": false}')
+
+    openrouter(rec).judge_caption("x")
+
+    assert rec.body["reasoning"] == {"exclude": True, "effort": "low"}
 
 
 def test_frames_are_sent_as_jpeg_images_and_index_is_returned() -> None:
@@ -95,6 +119,16 @@ def test_frame_index_out_of_range_is_rejected() -> None:
     rec = Recorder('{"has_place": true, "frame_index": 9, "name": "X", "evidence": "X"}')
 
     assert openrouter(rec).find_in_frames([b"\xff\xd8"]) is None
+
+
+def test_frame_hit_without_index_is_kept() -> None:
+    rec = Recorder('{"has_place": true, "name": "FAGO異法餐盒", "evidence": "FAGO異法餐盒"}')
+
+    candidate = openrouter(rec).find_in_frames([b"\xff\xd8", b"\xff\xd8"])
+
+    assert candidate == Candidate(
+        name="FAGO異法餐盒", address=None, evidence="FAGO異法餐盒", frame_index=None
+    )
 
 
 def test_audio_is_sent_as_mp3_input_audio() -> None:

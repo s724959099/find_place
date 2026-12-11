@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 
 MAX_URL_LENGTH = 2048
 ALLOWED_HOSTS = frozenset({"instagram.com", "www.instagram.com", "m.instagram.com"})
-POST_PATH = re.compile(r"^/(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,40})/?$")
+# Optional "<username>/" prefix: Instagram also shares posts as /<user>/p/<code>/.
+POST_PATH = re.compile(r"^/(?:[A-Za-z0-9._]{1,30}/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,40})/?$")
 
 
 class InvalidInstagramUrl(ValueError):

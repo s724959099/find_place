@@ -1,10 +1,13 @@
 """POST /places/lookup: URL in, place out, 404 otherwise."""
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.ai import Candidate
 from app.config import Settings
 from app.errors import UpstreamError
+from app.places import GooglePlacesClient
 from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 
@@ -135,18 +138,53 @@ def test_lookups_are_rate_limited_per_user(
     assert bob_status == 200
 
 
-def test_upstream_failure_is_502_without_leaking_details(
-    client: TestClient, alice: dict[str, str], places: FakePlaces, settings: Settings
+def test_upstream_failure_is_502_and_hides_provider_message(
+    client: TestClient, alice: dict[str, str]
 ) -> None:
-    places.error = UpstreamError("google_places", 403)
-    settings.google_maps_api_key = settings.google_maps_api_key.__class__("AIza-test-key")
+    leaked = "AIza" + "Sy-real-looking-key-in-provider-error"  # split: no key-shaped literal
+
+    def google(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": {"message": f"API key {leaked} is invalid"}})
+
+    client.app.state.services.places = GooglePlacesClient(
+        leaked, http=httpx.Client(transport=httpx.MockTransport(google))
+    )
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 502
     assert response.json() == {"detail": "upstream_error", "service": "google_places"}
-    assert "AIza" not in response.text
+    assert leaked not in response.text
     assert "Traceback" not in response.text
+
+
+def test_ai_outage_is_502_and_is_not_cached(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, fetcher: FakeFetcher
+) -> None:
+    finder.error = UpstreamError("openrouter")
+
+    first = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    finder.error = None
+    second = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert first.status_code == 502
+    assert second.status_code == 200
+    assert second.json()["cached"] is False
+    assert len(fetcher.calls) == 2
+
+
+def test_fabricated_address_never_reaches_google(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
+) -> None:
+    finder.results["caption"] = Candidate(
+        name="FAGO異法餐盒苓雅店", address="台北市信義區市府路1號", evidence="📍"
+    )
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 200
+    assert places.queries == ["FAGO異法餐盒苓雅店"]
+    assert response.json()["evidence"]["extracted_address"] is None
 
 
 def test_unexpected_error_is_generic_500(

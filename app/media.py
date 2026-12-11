@@ -7,6 +7,7 @@
 All files live in a per-request temporary directory that the caller deletes afterwards.
 """
 
+import logging
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +17,7 @@ from yt_dlp.utils import DownloadError
 
 from app.ig_url import canonical_post_url
 
+log = logging.getLogger("find_place.media")
 FFMPEG_TIMEOUT_SECONDS = 120
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
@@ -76,6 +78,8 @@ def split_video(
     frames_dir = workdir / "frames"
     frames_dir.mkdir(exist_ok=True)
     # Keep the first frame (titles usually appear at t=0), then one every `interval` seconds.
+    # A failed step (audio-only file, damaged video, timeout) just yields nothing for that
+    # stage; the caption has already been read and the other stage can still run.
     _ffmpeg(
         "-i", str(video),
         "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{interval})',"
@@ -90,19 +94,23 @@ def split_video(
     audio_path = workdir / "audio.mp3"
     has_audio = _ffmpeg(
         "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", str(audio_path),
-        check=False,
     )  # fmt: skip
     audio = audio_path.read_bytes() if has_audio and audio_path.exists() else None
     return frames, audio or None
 
 
-def _ffmpeg(*args: str, check: bool = True) -> bool:
-    result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["ffmpeg", "-v", "error", "-y", *args],  # noqa: S607
-        capture_output=True,
-        timeout=FFMPEG_TIMEOUT_SECONDS,
-        check=check,
-    )
+def _ffmpeg(*args: str) -> bool:
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["ffmpeg", "-v", "error", "-y", *args],  # noqa: S607
+            capture_output=True,
+            timeout=FFMPEG_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        log.warning("ffmpeg timed out after %ss", FFMPEG_TIMEOUT_SECONDS)
+        return False
+    if result.returncode != 0:
+        log.warning("ffmpeg failed: %s", result.stderr.decode(errors="replace")[:200])
     return result.returncode == 0
 
 

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,20 @@ class Settings(BaseSettings):
     frame_interval_seconds: float = 3.0
     max_frames: int = 20
     max_video_seconds: int = 300
+
+    @field_validator("demo_users")
+    @classmethod
+    def _no_example_passwords(cls, value: str) -> str:
+        # Placeholder passwords from .env.example are public on GitHub; never accept them.
+        if EXAMPLE_PASSWORD_PREFIX in value:
+            raise ValueError(
+                f"DEMO_USERS still uses the example passwords ({EXAMPLE_PASSWORD_PREFIX}*); "
+                "set your own in .env"
+            )
+        return value
+
+
+EXAMPLE_PASSWORD_PREFIX = "change-me"  # noqa: S105 - the public placeholder, not a secret
 
 
 @lru_cache

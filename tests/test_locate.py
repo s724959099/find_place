@@ -111,3 +111,13 @@ def test_grounding_ignores_spacing_and_tai_variants() -> None:
 def test_google_query_joins_name_and_address() -> None:
     assert google_query(CAPTION_HIT) == "FAGO異法餐盒苓雅店 高雄市苓雅區光華一路164號"
     assert google_query(FRAME_HIT) == "FAGO異法餐盒"
+
+
+def test_too_vague_caption_match_is_not_a_hit() -> None:
+    vague = Candidate(name="高雄", address="高雄市", evidence="高雄美食")
+    finder = FakeFinder(caption=vague)
+
+    result = locate(media(frames=0, audio=False), finder)
+
+    assert result.candidate is None
+    assert stages(result)[0] == ("caption", True, False)

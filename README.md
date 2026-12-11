@@ -30,7 +30,7 @@ git config core.hooksPath .githooks   # 啟用提交前金鑰檢查與推送前�
 uv run uvicorn app.main:create_app --factory
 ```
 
-打開 http://127.0.0.1:8000/docs 。啟動時會依 `DEMO_USERS` 建立示範帳號（已存在就略過）。
+打開 http://127.0.0.1:8000/docs 。啟動時會依 `DEMO_USERS` 建立示範帳號（帳號已存在而密碼改了，就換成新密碼；仍是 `change-me-*` 範例密碼時拒絕啟動）。
 
 ## 驗收步驟
 
@@ -74,7 +74,7 @@ sh scripts/verify.sh   # ruff lint + format check + pytest + 全 repo 金鑰掃�
 | GET | `/lookups/{id}` | 自己的一筆查詢結果 |
 | GET | `/health` | 存活檢查 |
 
-`502` 代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填），和「找不到地點」的 `404` 分開。
+`502` 代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填、模型沒有回答），和「找不到地點」的 `404` 分開。
 
 ## 已知限制
 

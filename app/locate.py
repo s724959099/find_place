@@ -73,18 +73,22 @@ def google_query(candidate: Candidate) -> str:
 
 
 def _grounded(candidate: Candidate | None, source: str) -> Candidate | None:
+    """Keep only the parts the model copied from the caption and that are specific enough."""
     if candidate is None:
         return None
     haystack = _normalize(source)
-    name = candidate.name if candidate.name and _normalize(candidate.name) in haystack else None
-    address = (
-        candidate.address
-        if candidate.address and _normalize(candidate.address) in haystack
-        else None
-    )
+    name = candidate.name
+    if not (name and len(_normalize(name)) >= MIN_NAME_CHARS and _normalize(name) in haystack):
+        name = None
+    address = candidate.address
+    if not (address and re.search(r"\d", _normalize(address)) and _normalize(address) in haystack):
+        address = None  # a street address has a number; "高雄市" alone is a city, not a place
     if not name and not address:
         return None
     return Candidate(name=name, address=address, evidence=candidate.evidence)
+
+
+MIN_NAME_CHARS = 3
 
 
 _FULL_WIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")

@@ -11,6 +11,8 @@ from collections.abc import Callable
 
 WINDOW_SECONDS = 60.0
 
+MAX_TRACKED_KEYS = 10_000
+
 
 class RateLimiter:
     def __init__(self, limit: Callable[[], int], clock: Callable[[], float] = time.monotonic):
@@ -23,6 +25,8 @@ class RateLimiter:
         """Record a hit. Returns None if allowed, else seconds until the next hit is allowed."""
         now = self._clock()
         with self._lock:
+            if len(self._hits) > MAX_TRACKED_KEYS:
+                self._forget_idle(now)
             hits = self._hits[key]
             while hits and now - hits[0] >= WINDOW_SECONDS:
                 hits.popleft()
@@ -30,3 +34,8 @@ class RateLimiter:
                 return max(1, math.ceil(WINDOW_SECONDS - (now - hits[0])))
             hits.append(now)
             return None
+
+    def _forget_idle(self, now: float) -> None:
+        """Drop keys with no hit inside the window, so random usernames cannot grow memory."""
+        for key in [k for k, h in self._hits.items() if not h or now - h[-1] >= WINDOW_SECONDS]:
+            del self._hits[key]

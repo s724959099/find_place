@@ -84,6 +84,44 @@ def test_login_attempts_are_rate_limited(client: TestClient, settings: Settings)
     assert statuses == [401, 401, 401, 429]
 
 
+def test_login_spraying_many_usernames_is_limited_per_client(
+    client: TestClient, settings: Settings
+) -> None:
+    settings.login_rate_per_minute = 2  # per username; per client address is 5x this
+    statuses = [
+        client.post("/auth/token", data={"username": f"user{i}", "password": "x"}).status_code
+        for i in range(11)
+    ]
+
+    assert statuses == [401] * 10 + [429]
+
+
+def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
+    from app.main import create_app
+    from app.service import Services
+    from tests.conftest import FakeFinder, FakePlaces
+
+    services = Services(fetch=FakeFetcher(), finder=FakeFinder(), places=FakePlaces())
+    with TestClient(create_app(settings, services)) as first:
+        login(first, "alice", "pw-alice")
+
+    settings.demo_users = "alice:new-alice-pw,bob:pw-bob"
+    with TestClient(create_app(settings, services)) as second:
+        old = second.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
+        login(second, "alice", "new-alice-pw")
+
+    assert old.status_code == 401
+
+
+def test_example_demo_passwords_refuse_to_start() -> None:
+    with pytest.raises(ValidationError, match="example"):
+        Settings(  # pyright: ignore[reportCallIssue]
+            _env_file=None,
+            jwt_secret="x" * 40,
+            demo_users="alice:change-me-alice,bob:change-me-bob",
+        )
+
+
 def test_short_jwt_secret_refuses_to_start() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, jwt_secret="too-short")  # pyright: ignore[reportCallIssue]
