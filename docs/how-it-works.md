@@ -1,0 +1,88 @@
+# 怎麼做的
+
+一個網址走過五步：檢查網址 → 拆成三種素材 → 分三關問 AI → 問 Google → 存檔回應。
+
+```text
+IG 網址
+  │ 1. 檢查：只收 instagram.com/p|reel/<代碼>，取出代碼後自己組回網址
+  ▼
+yt-dlp 抓貼文
+  │ 2. 拆解：說明文字（貼文內文）、畫面（每 3 秒一格，最多 20 格）、口白（單聲道 MP3）
+  ▼
+第一關 caption  ── Jev 讀說明文字 ──────────┐
+第二關 frames   ── 看圖模型讀畫面上的字 ────┤ 3. 哪關找到就停
+第三關 audio    ── 聽音模型聽口白 ──────────┘
+  ▼
+Google Places Text Search
+  │ 4. 用「店名 + 地址」查正式地址、經緯度
+  ▼
+200 地點資料（附命中哪一關、哪段原文）／404
+```
+
+## 1. 一個網址怎麼拆成文字與影片
+
+IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資料與影片檔：
+
+- **說明文字**：中繼資料的 `description`，就是貼文內文。很多美食帳號會把地址直接寫在這裡（範例貼文有一行 `📍高雄市苓雅區光華一路164號`）。
+- **影片**：下載 720p 以下的影片與音軌，存在每次請求專屬的暫存資料夾，請求結束就刪除。
+- **畫面**：`ffmpeg` 取第 0 秒一格，之後每 3 秒一格，最多 20 格、寬度縮到 720 以下的 JPEG。第 0 秒一定取，因為標題字卡通常在開頭。
+- **口白**：`ffmpeg` 抽成 16 kHz 單聲道、32 kbps 的 MP3（58 秒影片約 226 KB），送給能聽聲音的模型。
+
+為什麼三種都要：同一篇貼文裡三者資訊量不同。範例貼文的口白只說「南高雄文化中心附近」、店名被聽成「飛狗」，畫面字幕寫「FAGO異法餐盒開來南高雄囉」，只有說明文字有完整地址。別的貼文可能反過來，地址只出現在畫面上。
+
+> yt-dlp 要裝 `yt-dlp[default,curl-cffi]`。少了 `curl_cffi`，IG 會回「empty media response」，看起來像貼文不存在。
+
+## 2. 抓到內容後怎麼定位：分關判斷
+
+三關由便宜到貴，**哪一關找到就停**，不跑後面：
+
+| 關 | 素材 | 預設模型（`.env` 可換） | 為什麼選它 |
+|---|---|---|---|
+| caption | 說明文字 | `typesafe/jev-router` | 文字判斷，路由器自己挑夠用的便宜模型 |
+| frames | 最多 20 格畫面，一次送出 | `qwen/qwen3.7-flash` | OpenRouter 上最便宜的看圖模型之一（每百萬輸入 token 0.03 美元） |
+| audio | 口白 MP3 | `google/gemini-2.5-flash-lite` | 少數收音訊輸入、又便宜的模型 |
+
+每關都要求模型只回一個 JSON：
+
+```json
+{"has_place": true, "name": "FAGO異法餐盒苓雅店", "address": "高雄市苓雅區光華一路164號", "evidence": "📍高雄市苓雅區光華一路164號"}
+```
+
+防止 AI 亂編的三道關：
+
+1. **格式不對就當沒找到**：回散文、缺欄位、`frame_index` 超出範圍，一律視為這關沒找到，不會變成錯誤的命中。
+2. **文字關要對得上原文**：第一關回的店名或地址，必須逐字出現在說明文字裡（忽略空白、全形數字、台／臺），對不上的欄位直接丟掉；兩個都對不上就當這關沒找到，往下一關走。這樣模型編出來的地址不會被拿去查 Google。
+3. **畫面與口白靠 Google 把關**：這兩關沒有文字可以比對，查不到 Google 地點就回 `404`。
+
+## 3. 用 Google 取得地點資訊
+
+把「店名 地址」組成一句話送 Places API (New) Text Search，限定 `zh-TW`、`TW`、只取第一筆：
+
+- 金鑰放在 `X-Goog-Api-Key` header，不放網址，不會出現在任何存取紀錄。
+- `X-Goog-FieldMask` 只要 `id, displayName, formattedAddress, location, googleMapsUri`。欄位遮罩同時決定 Google 收費等級，只拿要用的欄位。
+- 回 200 時把 Google 的正式地址、經緯度、地點編號、地圖連結放進 `place`，並保留模型原本擷取的 `extracted_name`、`extracted_address` 與原文 `evidence`，可以對照。
+
+## 4. 存檔、快取與回應
+
+- 每筆查詢存進 SQLite 的 `lookups` 表，綁定使用者；`GET /lookups/{id}` 用「編號 + 本人」一起查。
+- 同一人 24 小時內查同一篇，直接回上次結果（`cached: true`），不重抓 IG、不重付模型費。IG 擋抓取造成的 `post_unavailable` 不快取，下次會重試。
+
+## 資料模型
+
+| 表 | 欄位 | 說明 |
+|---|---|---|
+| `users` | `id`, `username`（唯一）, `password_hash` | 密碼用 Argon2id 雜湊 |
+| `lookups` | `id`, `user_id` → `users.id`, `shortcode`, `status_code`, `response_json`, `cacheable`, `created_at` | 一次查詢與它回傳的完整 JSON；`(user_id, shortcode)` 有索引供快取查詢 |
+
+## 程式結構
+
+| 檔案 | 責任 |
+|---|---|
+| `app/ig_url.py` | 網址檢查與組回網址 |
+| `app/media.py` | yt-dlp 抓貼文、ffmpeg 抽格與音軌 |
+| `app/ai.py` | OpenRouter 三種呼叫與 JSON 解析 |
+| `app/locate.py` | 分關流程與原文比對 |
+| `app/places.py` | Google Places 呼叫 |
+| `app/service.py` | 一次查詢的完整流程與快取 |
+| `app/auth.py` | 登入、權杖、示範帳號 |
+| `app/main.py` | 路由、Swagger、錯誤處理 |

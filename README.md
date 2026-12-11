@@ -1,0 +1,83 @@
+# Find Place API
+
+貼上一個公開的 Instagram 貼文網址，API 回傳貼文介紹的店家在哪裡（店名、Google 正式地址、經緯度、地圖連結）；找不到就回 `404`。
+
+- 後端：Python 3.13、FastAPI、SQLite（SQLAlchemy ORM）
+- 文件與操作介面：Swagger（`/docs`），用帳號密碼登入（OAuth2 password flow）
+- AI：OpenRouter 上的便宜模型，分三關判斷（文字 → 畫面 → 口白）
+- 地點：Google Places API (New) Text Search
+
+怎麼做的見 [docs/how-it-works.md](docs/how-it-works.md)，資安風險與防護見 [docs/security.md](docs/security.md)。
+
+## 環境需求
+
+| 項目 | 版本 | 用途 |
+|---|---|---|
+| [uv](https://docs.astral.sh/uv/) | 0.8+ | 安裝 Python 3.13 與套件 |
+| ffmpeg | 6+ | 影片抽格、抽音軌（`brew install ffmpeg` / `apt install ffmpeg`） |
+| OpenRouter 金鑰 | — | https://openrouter.ai/settings/keys |
+| Google Maps 金鑰 | — | Google Cloud 啟用 **Places API (New)**，金鑰限制只能用這個 API |
+
+## 啟動
+
+```bash
+uv sync
+cp .env.example .env
+# 編輯 .env：填 OPENROUTER_API_KEY、GOOGLE_MAPS_API_KEY，
+# JWT_SECRET 填一串亂數：python -c "import secrets;print(secrets.token_urlsafe(48))"
+# DEMO_USERS 改成你自己的示範帳密，例如 alice:<密碼>,bob:<密碼>
+git config core.hooksPath .githooks   # 啟用提交前金鑰檢查與推送前驗證
+uv run uvicorn app.main:create_app --factory
+```
+
+打開 http://127.0.0.1:8000/docs 。啟動時會依 `DEMO_USERS` 建立示範帳號（已存在就略過）。
+
+## 驗收步驟
+
+### 正常：範例貼文找到店家
+
+1. Swagger 右上角 **Authorize**，`username` 填 `alice`、`password` 填 `.env` 裡 alice 的密碼 → Authorize。
+2. 展開 `POST /places/lookup` → Try it out，body：
+
+   ```json
+   {"url": "https://www.instagram.com/p/C-jfnszynMf/"}
+   ```
+
+3. 預期 `200`：`place.address` 含「苓雅區光華一路164號」，`found_by` 是 `caption`，`stages` 顯示只跑了第一關。
+4. 同一網址再送一次：`cached: true`，不重抓 IG、不再付費呼叫模型。
+
+### 異常
+
+| 操作 | 預期 |
+|---|---|
+| 沒按 Authorize 就呼叫 lookup | `401` |
+| `url` 填 `http://127.0.0.1/p/abc12/` 或 `https://instagram.com.evil.com/p/abc12/` | `422`，伺服器沒有對外發出任何請求 |
+| 貼文沒提到任何地點 | `404`，`detail: place_not_found`，`stages` 列出三關都跑過 |
+| 一分鐘內送超過 `LOOKUP_RATE_PER_MINUTE`（預設 5）次 | `429`，帶 `Retry-After` |
+| 用 bob 登入讀 alice 的 `GET /lookups/{id}` | `404`（看不出那筆存不存在） |
+
+## 測試
+
+```bash
+sh scripts/verify.sh   # ruff lint + format check + pytest + 全 repo 金鑰掃描
+```
+
+測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 ffmpeg 現場產生的測試影片。
+
+## API 一覽
+
+| 方法 | 路徑 | 說明 |
+|---|---|---|
+| POST | `/auth/token` | 帳號密碼換 Bearer 權杖（30 分鐘） |
+| POST | `/places/lookup` | IG 網址 → 地點；200 / 401 / 404 / 422 / 429 / 502 |
+| GET | `/lookups` | 自己的查詢紀錄 |
+| GET | `/lookups/{id}` | 自己的一筆查詢結果 |
+| GET | `/health` | 存活檢查 |
+
+`502` 代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填），和「找不到地點」的 `404` 分開。
+
+## 已知限制
+
+- 只支援公開的影片貼文（Reels 也算）；純圖片貼文、限時動態、私人帳號回 `404 post_unavailable`。
+- 抓 IG 不登入。IG 會擋同一 IP 的頻繁抓取，被擋時也回 `post_unavailable`，這種結果不快取。
+- 次數上限存在記憶體，單一程序有效；多台部署要改用 Redis。
