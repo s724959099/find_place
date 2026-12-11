@@ -89,3 +89,31 @@ def test_env_example_with_empty_values_passes(repo: Path) -> None:
     result = _scan_staged(repo)
 
     assert result.returncode == 0, result.stdout
+
+
+def test_installed_pre_commit_hook_blocks_a_real_commit(repo: Path) -> None:
+    root = SCRIPT.parents[1]
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "check_secrets.py").write_text(SCRIPT.read_text())
+    (repo / ".githooks").mkdir()
+    hook = repo / ".githooks" / "pre-commit"
+    hook.write_text((root / ".githooks" / "pre-commit").read_text())
+    hook.chmod(0o755)
+    _git(repo, "config", "core.hooksPath", ".githooks")
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "t")
+    (repo / "settings.py").write_text(f'GOOGLE = "{FAKE_GOOGLE_KEY}"\n')
+    _git(repo, "add", "settings.py")
+
+    result = subprocess.run(
+        ["git", "commit", "-m", "add settings"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=ISOLATED_ENV,
+    )
+
+    assert result.returncode != 0
+    assert "settings.py:1" in result.stdout + result.stderr
+    log = subprocess.run(["git", "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
+    assert log.returncode != 0  # no commit was created

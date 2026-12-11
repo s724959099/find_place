@@ -36,10 +36,14 @@ def parse_demo_users(spec: str) -> list[tuple[str, str]]:
 
 
 def seed_demo_users(sessions: sessionmaker, spec: str) -> None:
+    """Create the demo users; if a password in .env changed, the new one replaces the old."""
     with sessions() as db:
         for username, password in parse_demo_users(spec):
-            if db.scalar(select(User).where(User.username == username)) is None:
+            user = db.scalar(select(User).where(User.username == username))
+            if user is None:
                 db.add(User(username=username, password_hash=hasher.hash(password)))
+            elif not hasher.verify(password, user.password_hash):
+                user.password_hash = hasher.hash(password)
         db.commit()
 
 

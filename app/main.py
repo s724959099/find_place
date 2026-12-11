@@ -31,6 +31,7 @@ from app.schemas import (
 from app.service import Services, run_lookup
 
 log = logging.getLogger("find_place")
+LOGIN_USERNAMES_PER_CLIENT = 5
 
 DESCRIPTION = """
 Paste a public Instagram post URL and get back the place it is about.
@@ -75,6 +76,10 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.state.sessions = make_sessionmaker(make_engine(settings.database_url))
     app.state.lookup_limiter = RateLimiter(lambda: settings.lookup_rate_per_minute)
     app.state.login_limiter = RateLimiter(lambda: settings.login_rate_per_minute)
+    # Per client address too, so trying many usernames from one machine is also capped.
+    app.state.login_client_limiter = RateLimiter(
+        lambda: settings.login_rate_per_minute * LOGIN_USERNAMES_PER_CLIENT
+    )
     seed_demo_users(app.state.sessions, settings.demo_users)
 
     _add_error_handlers(app)
@@ -103,7 +108,10 @@ def _add_routes(app: FastAPI) -> None:
     def login(
         request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()], db: Db
     ) -> Token:
-        retry = request.app.state.login_limiter.hit(f"login:{form.username.lower()}")
+        client = request.client.host if request.client else "unknown"
+        retry = request.app.state.login_client_limiter.hit(f"login-client:{client}")
+        if retry is None:
+            retry = request.app.state.login_limiter.hit(f"login:{form.username.lower()}")
         if retry is not None:
             raise _too_many(retry)
         user = authenticate(db, form.username, form.password)

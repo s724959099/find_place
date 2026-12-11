@@ -54,3 +54,16 @@ def test_silent_video_has_no_audio(tmp_path: Path) -> None:
 
     assert len(frames) == 1
     assert audio is None
+
+
+def test_audio_only_file_gives_no_frames_instead_of_crashing(tmp_path: Path) -> None:
+    clip = tmp_path / "voice.m4a"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=3", str(clip)],
+        check=True,
+    )
+
+    frames, audio = split_video(clip, tmp_path, interval=3, max_frames=20)
+
+    assert frames == []
+    assert audio is not None

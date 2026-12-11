@@ -12,6 +12,8 @@ from app.ig_url import InvalidInstagramUrl, canonical_post_url, parse_post_url
         ("https://instagram.com/p/C-jfnszynMf", "C-jfnszynMf"),
         ("http://m.instagram.com/p/C-jfnszynMf/?igsh=abc123", "C-jfnszynMf"),
         ("https://www.instagram.com/reel/DAbc_12345/", "DAbc_12345"),
+        ("https://www.instagram.com/marcohu1216/p/C-jfnszynMf/", "C-jfnszynMf"),
+        ("https://www.instagram.com/marcohu1216/reel/DAbc_12345/?igsh=x", "DAbc_12345"),
         ("  https://WWW.INSTAGRAM.COM/p/C-jfnszynMf/  ", "C-jfnszynMf"),
     ],
 )

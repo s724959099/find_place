@@ -79,8 +79,8 @@ class OpenRouterClient:
             parts.append({"type": "image_url", "image_url": {"url": _data_url(frame)}})
         data = self._ask(self.vision_model, parts)
         index = data.get("frame_index") if data else None
-        if not isinstance(index, int) or not 0 <= index < len(frames):
-            return None
+        if index is not None and (not isinstance(index, int) or not 0 <= index < len(frames)):
+            return None  # points at a frame that does not exist: treat as unreliable
         candidate = self._candidate(data)
         if candidate:
             candidate.frame_index = index
@@ -100,10 +100,17 @@ class OpenRouterClient:
         return self._candidate(self._ask(self.audio_model, parts))
 
     def _ask(self, model: str, parts: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """Return the model's JSON object, None if it answered in the wrong shape.
+
+        Raises UpstreamError when there is no usable answer at all (HTTP error, error body,
+        empty or truncated output): that is an outage, not "no place", and must not be cached.
+        """
         payload = {
             "model": model,
             "temperature": 0,
-            "max_tokens": 600,
+            "max_tokens": 1000,
+            # Reasoning models would otherwise spend the token budget thinking and return "".
+            "reasoning": {"exclude": True, "effort": "low"},
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": RULES},
@@ -122,10 +129,15 @@ class OpenRouterClient:
             log.warning("openrouter %s returned HTTP %s", model, response.status_code)
             raise UpstreamError("openrouter", response.status_code)
         try:
-            content = response.json()["choices"][0]["message"]["content"] or ""
+            choice = response.json()["choices"][0]
+            content = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError, ValueError):
-            log.warning("openrouter %s returned an unexpected body", model)
-            return None
+            log.warning("openrouter %s returned HTTP 200 without choices", model)
+            raise UpstreamError("openrouter", 200) from None
+        finish = choice.get("finish_reason")
+        if not content.strip() or finish in {"length", "error"}:
+            log.warning("openrouter %s returned no usable content (finish=%s)", model, finish)
+            raise UpstreamError("openrouter", 200)
         return _parse_json_object(content)
 
     @staticmethod

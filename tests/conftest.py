@@ -60,18 +60,22 @@ class FakeFinder:
     ) -> None:
         self.results = {"caption": caption, "frames": frames, "audio": audio}
         self.calls: list[str] = []
+        self.error: Exception | None = None
+
+    def _answer(self, stage: str) -> Candidate | None:
+        self.calls.append(stage)
+        if self.error:
+            raise self.error
+        return self.results[stage]
 
     def judge_caption(self, caption: str) -> Candidate | None:
-        self.calls.append("caption")
-        return self.results["caption"]
+        return self._answer("caption")
 
     def find_in_frames(self, frames: list[bytes]) -> Candidate | None:
-        self.calls.append("frames")
-        return self.results["frames"]
+        return self._answer("frames")
 
     def find_in_audio(self, audio: bytes) -> Candidate | None:
-        self.calls.append("audio")
-        return self.results["audio"]
+        return self._answer("audio")
 
 
 class FakePlaces:
