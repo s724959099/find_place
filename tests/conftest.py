@@ -111,7 +111,8 @@ def settings(tmp_path: Path, request: pytest.FixtureRequest) -> Settings:
         "lookup_rate_per_minute": 100,
         "login_rate_per_minute": 100,
     } | (marker.kwargs if marker else {})
-    return Settings(_env_file=None, **fields)
+    # _env_file is a pydantic-settings init option missing from the typed signature.
+    return Settings(_env_file=None, **fields)  # pyright: ignore[reportCallIssue]
 
 
 @pytest.fixture

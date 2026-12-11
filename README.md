@@ -26,7 +26,7 @@ cp .env.example .env
 # 編輯 .env：填 OPENROUTER_API_KEY、GOOGLE_MAPS_API_KEY，
 # JWT_SECRET 填一串亂數：python -c "import secrets;print(secrets.token_urlsafe(48))"
 # DEMO_USERS 改成你自己的示範帳密，例如 alice:<密碼>,bob:<密碼>
-git config core.hooksPath .githooks   # 啟用提交前金鑰檢查與推送前驗證
+git config core.hooksPath .githooks   # 提交前：lint、格式、型別、金鑰；推送前：完整驗證
 uv run uvicorn app.main:create_app --factory
 ```
 
@@ -66,7 +66,7 @@ uv run uvicorn app.main:create_app --factory
 ## 測試
 
 ```bash
-sh scripts/verify.sh   # ruff lint + format check + pytest + 全 repo 金鑰掃描
+sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查 + pytest + 全 repo 金鑰掃描
 ```
 
 測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 ffmpeg 現場產生的測試影片。

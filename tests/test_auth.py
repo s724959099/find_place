@@ -111,8 +111,8 @@ def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
 
 def test_example_demo_passwords_refuse_to_start() -> None:
     with pytest.raises(ValidationError, match="example"):
-        Settings(  # pyright: ignore[reportCallIssue]
-            _env_file=None,
+        Settings(
+            _env_file=None,  # pyright: ignore[reportCallIssue]
             jwt_secret="x" * 40,
             demo_users="alice:change-me-alice,bob:change-me-bob",
         )
