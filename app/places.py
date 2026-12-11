@@ -37,6 +37,9 @@ class GooglePlacesClient:
         self._api_key = api_key
         self._http = http or httpx.Client(timeout=httpx.Timeout(20.0, connect=10.0))
 
+    def close(self) -> None:
+        self._http.close()
+
     def search(self, query: str) -> Place | None:
         try:
             response = self._http.post(

@@ -1,15 +1,17 @@
-"""One lookup end to end: cache check -> split post -> staged AI -> Google -> store."""
+"""One lookup end to end: cache check -> split post -> staged AI -> Google -> store.
 
-import json
+Knows nothing about HTTP: it returns a typed outcome and the router decides the status code.
+"""
+
 import logging
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import Lookup, User, utcnow
@@ -19,14 +21,16 @@ from app.media import PostMedia, PostUnavailable
 from app.places import Place
 from app.schemas import (
     Evidence,
-    LookupResponse,
+    LookupResult,
     MediaOut,
-    NotFoundResponse,
+    NotFoundResult,
     PlaceOut,
     StageOut,
 )
 
 log = logging.getLogger(__name__)
+
+Result = LookupResult | NotFoundResult
 
 
 class PlaceSearch(Protocol):
@@ -42,35 +46,59 @@ class Services:
     places: PlaceSearch
 
 
+@dataclass(frozen=True)
+class LookupOutcome:
+    lookup_id: int
+    cached: bool
+    result: Result
+
+
 def run_lookup(
     db: Session, user: User, shortcode: str, services: Services, cache_hours: int
-) -> tuple[int, dict[str, Any]]:
+) -> LookupOutcome:
     cached = _cached(db, user, shortcode, cache_hours)
     if cached is not None:
-        return cached.status_code, json.loads(cached.response_json) | {
-            "lookup_id": cached.id,
-            "cached": True,
-        }
+        return LookupOutcome(cached.id, cached=True, result=stored_result(cached))
 
-    status, body, cacheable = _fresh_lookup(shortcode, services)
+    result, cacheable = _fresh_lookup(shortcode, services)
     row = Lookup(
         user_id=user.id,
         shortcode=shortcode,
-        status_code=status,
-        response_json=json.dumps(body, ensure_ascii=False),
+        status_code=200 if isinstance(result, LookupResult) else 404,
+        response_json=result.model_dump_json(),
         cacheable=cacheable,
     )
     db.add(row)
     db.commit()
     log.info(
-        "lookup id=%s user=%s post=%s status=%s detail=%s",
+        "lookup id=%s user=%s post=%s outcome=%s",
         row.id,
         user.id,
         shortcode,
-        status,
-        body.get("found_by") or body.get("detail"),
+        result.found_by if isinstance(result, LookupResult) else result.code,
     )
-    return status, body | {"lookup_id": row.id, "cached": False}
+    return LookupOutcome(row.id, cached=False, result=result)
+
+
+def stored_result(row: Lookup) -> Result:
+    if row.status_code == 200:
+        return LookupResult.model_validate_json(row.response_json)
+    return NotFoundResult.model_validate_json(row.response_json)
+
+
+def history(db: Session, user: User, limit: int, offset: int) -> tuple[list[Lookup], int]:
+    """The user's lookups, newest first, plus how many there are in total."""
+    owned = Lookup.user_id == user.id
+    rows = db.scalars(
+        select(Lookup).where(owned).order_by(Lookup.id.desc()).limit(limit).offset(offset)
+    ).all()
+    total = db.scalar(select(func.count()).select_from(Lookup).where(owned)) or 0
+    return list(rows), total
+
+
+def owned_lookup(db: Session, user: User, lookup_id: int) -> Lookup | None:
+    # Ownership is part of the query: someone else's lookup is indistinguishable from none.
+    return db.scalar(select(Lookup).where(Lookup.id == lookup_id, Lookup.user_id == user.id))
 
 
 def _cached(db: Session, user: User, shortcode: str, cache_hours: int) -> Lookup | None:
@@ -88,39 +116,32 @@ def _cached(db: Session, user: User, shortcode: str, cache_hours: int) -> Lookup
     )
 
 
-def _fresh_lookup(shortcode: str, services: Services) -> tuple[int, dict[str, Any], bool]:
-    """Return (status, body without lookup_id/cached, whether the answer may be reused)."""
+def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
+    """Return the result and whether it may be reused from the cache."""
     with tempfile.TemporaryDirectory(prefix="find_place_") as workdir:
         try:
             media = services.fetch(shortcode, Path(workdir))
         except PostUnavailable as error:
-            body = NotFoundResponse(
-                detail="post_unavailable", lookup_id=0, shortcode=shortcode, reason=str(error)
-            )
             # Instagram may only be rate limiting us; do not pin this answer in the cache.
-            return 404, _strip(body.model_dump()), False
+            return NotFoundResult(
+                code="post_unavailable", shortcode=shortcode, reason=str(error)
+            ), False
 
     result = locate(media, services.finder)
     stages = [StageOut(**vars(s)) for s in result.stages]
-    place = services.places.search(google_query(result.candidate)) if result.candidate else None
-    if result.candidate is None or result.found_by is None or place is None:
-        reason = (
-            "no stage found a place in the post"
-            if result.candidate is None
-            else "Google found no place for the extracted name/address"
-        )
-        body = NotFoundResponse(
-            detail="place_not_found",
-            lookup_id=0,
-            shortcode=shortcode,
-            reason=reason,
-            stages=stages,
-        )
-        return 404, _strip(body.model_dump()), True
-
     candidate = result.candidate
-    response = LookupResponse(
-        lookup_id=0,
+    place = services.places.search(google_query(candidate)) if candidate else None
+    if candidate is None or result.found_by is None or place is None:
+        reason = (
+            "No stage found a place in the post."
+            if candidate is None
+            else "Google found no place for the extracted name or address."
+        )
+        return NotFoundResult(
+            code="place_not_found", shortcode=shortcode, reason=reason, stages=stages
+        ), True
+
+    return LookupResult(
         shortcode=shortcode,
         post_url=canonical_post_url(shortcode),
         place=PlaceOut(
@@ -131,7 +152,7 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[int, dict[str, An
             google_place_id=place.place_id,
             google_maps_url=place.maps_url,
         ),
-        found_by=result.found_by,  # type: ignore[arg-type]
+        found_by=result.found_by,
         evidence=Evidence(
             text=candidate.evidence,
             frame_index=candidate.frame_index,
@@ -144,11 +165,4 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[int, dict[str, An
             frames=len(media.frames),
             audio_seconds=media.duration if media.audio else None,
         ),
-    )
-    return 200, _strip(response.model_dump()), True
-
-
-def _strip(body: dict[str, Any]) -> dict[str, Any]:
-    body.pop("lookup_id", None)
-    body.pop("cached", None)
-    return body
+    ), True
