@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import Lookup
+from app.deps import RESOURCES
 from app.main import create_app
+from app.service import Services
 from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 PROBLEM = "application/problem+json"
@@ -67,8 +69,10 @@ def test_place_not_found_problem_keeps_lookup_context(
     assert [s["ran"] for s in body["stages"]] == [True, True, True]
 
 
-def test_unavailable_post_is_404_problem(client: TestClient, alice: dict[str, str]) -> None:
-    client.app.state.services.fetch = FakeFetcher(unavailable=True)
+def test_unavailable_post_is_404_problem(
+    client: TestClient, alice: dict[str, str], services: Services
+) -> None:
+    services.fetch = FakeFetcher(unavailable=True)
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
@@ -82,10 +86,8 @@ def test_invalid_url_problem_points_at_the_field(client: TestClient, alice: dict
     assert [e["loc"] for e in body["errors"]] == [["body", "url"]]
 
 
-def test_rate_limit_problem_says_when_to_retry(
-    client: TestClient, alice: dict[str, str], settings: Settings
-) -> None:
-    settings.lookup_rate_per_minute = 1
+@pytest.mark.settings(lookup_rate_per_minute=1)
+def test_rate_limit_problem_says_when_to_retry(client: TestClient, alice: dict[str, str]) -> None:
     client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
@@ -175,10 +177,10 @@ def test_timestamps_carry_utc_offset(client: TestClient, alice: dict[str, str]) 
     assert datetime.fromisoformat(created_at).utcoffset() == UTC.utcoffset(None)
 
 
+@pytest.mark.settings(lookup_rate_per_minute=1)
 def test_rejected_urls_do_not_use_up_the_lookup_quota(
-    client: TestClient, alice: dict[str, str], settings: Settings
+    client: TestClient, alice: dict[str, str]
 ) -> None:
-    settings.lookup_rate_per_minute = 1
 
     bad = client.post("/places/lookup", json={"url": "https://example.com/"}, headers=alice)
     good = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
@@ -241,6 +243,6 @@ def test_app_survives_a_second_startup_with_its_own_clients(settings: Settings) 
         pass
 
     with TestClient(app) as client:
-        services = client.app.state.services
+        services = client.app_state[RESOURCES].services
         assert not services.finder._http.is_closed
         assert not services.places._http.is_closed

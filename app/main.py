@@ -12,6 +12,7 @@ from app.ai import OpenRouterClient
 from app.auth import seed_demo_users
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
+from app.deps import RESOURCES, Resources
 from app.media import fetch_post
 from app.places import GooglePlacesClient
 from app.rate_limit import RateLimiter
@@ -51,23 +52,32 @@ def build_services(settings: Settings) -> tuple[Services, list[Callable[[], None
     return Services(fetch=fetch, finder=finder, places=google), [finder.close, google.close]
 
 
-def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
-    """``services`` is for tests; without it each startup builds real clients and closes them."""
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Tests pass their own settings and swap services via ``dependency_overrides``."""
     settings = settings or get_settings()
     for name in ("openrouter_api_key", "google_maps_api_key"):
         if not getattr(settings, name).get_secret_value():
             log.warning("%s is empty: lookups will fail with 502 until it is set", name.upper())
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, Resources]]:
+        """Builds what requests share, hands it to them as request.state, then closes it."""
         engine = make_engine(settings.database_url)
-        app.state.sessions = make_sessionmaker(engine)
-        seed_demo_users(app.state.sessions, settings.demo_users)
-        closers: list[Callable[[], None]] = []
-        if services is None:
-            app.state.services, closers = build_services(settings)
+        sessions = make_sessionmaker(engine)
+        seed_demo_users(sessions, settings.demo_users)
+        services, closers = build_services(settings)
+        login_rate = settings.login_rate_per_minute
+        resources = Resources(
+            settings=settings,
+            sessions=sessions,
+            services=services,
+            lookup_limiter=RateLimiter(settings.lookup_rate_per_minute),
+            login_limiter=RateLimiter(login_rate),
+            # Per client address too, so trying many usernames from one machine is also capped.
+            login_client_limiter=RateLimiter(login_rate * LOGIN_USERNAMES_PER_CLIENT),
+        )
         try:
-            yield
+            yield {RESOURCES: resources}
         finally:
             engine.dispose()
             for close in closers:
@@ -76,16 +86,6 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app = FastAPI(
         title="Find Place API", version="0.2.0", description=DESCRIPTION, lifespan=lifespan
     )
-    app.state.settings = settings
-    if services is not None:
-        app.state.services = services
-    app.state.lookup_limiter = RateLimiter(lambda: settings.lookup_rate_per_minute)
-    app.state.login_limiter = RateLimiter(lambda: settings.login_rate_per_minute)
-    # Per client address too, so trying many usernames from one machine is also capped.
-    app.state.login_client_limiter = RateLimiter(
-        lambda: settings.login_rate_per_minute * LOGIN_USERNAMES_PER_CLIENT
-    )
-
     for module in (meta, auth, places, lookups):
         app.include_router(module.router)
     problems.install(app)

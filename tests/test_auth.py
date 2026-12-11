@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
 from app.config import Settings
-from tests.conftest import SAMPLE_URL, FakeFetcher, login
+from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login, make_app
 
 
 def test_demo_user_gets_bearer_token(client: TestClient) -> None:
@@ -74,8 +74,8 @@ def test_swagger_exposes_password_flow(client: TestClient) -> None:
     assert flows == [{"scopes": {}, "tokenUrl": "/auth/token"}]
 
 
-def test_login_attempts_are_rate_limited(client: TestClient, settings: Settings) -> None:
-    settings.login_rate_per_minute = 3
+@pytest.mark.settings(login_rate_per_minute=3)
+def test_login_attempts_are_rate_limited(client: TestClient) -> None:
     statuses = [
         client.post("/auth/token", data={"username": "alice", "password": "guess"}).status_code
         for _ in range(4)
@@ -84,10 +84,8 @@ def test_login_attempts_are_rate_limited(client: TestClient, settings: Settings)
     assert statuses == [401, 401, 401, 429]
 
 
-def test_login_spraying_many_usernames_is_limited_per_client(
-    client: TestClient, settings: Settings
-) -> None:
-    settings.login_rate_per_minute = 2  # per username; per client address is 5x this
+@pytest.mark.settings(login_rate_per_minute=2)  # per username; per client address is 5x this
+def test_login_spraying_many_usernames_is_limited_per_client(client: TestClient) -> None:
     statuses = [
         client.post("/auth/token", data={"username": f"user{i}", "password": "x"}).status_code
         for i in range(11)
@@ -97,16 +95,14 @@ def test_login_spraying_many_usernames_is_limited_per_client(
 
 
 def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
-    from app.main import create_app
     from app.service import Services
-    from tests.conftest import FakeFinder, FakePlaces
 
     services = Services(fetch=FakeFetcher(), finder=FakeFinder(), places=FakePlaces())
-    with TestClient(create_app(settings, services)) as first:
+    with TestClient(make_app(settings, services)) as first:
         login(first, "alice", "pw-alice")
 
     settings.demo_users = "alice:new-alice-pw,bob:pw-bob"
-    with TestClient(create_app(settings, services)) as second:
+    with TestClient(make_app(settings, services)) as second:
         old = second.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
         login(second, "alice", "new-alice-pw")
 
