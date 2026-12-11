@@ -82,11 +82,13 @@ def responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
 
 
 def install(app: FastAPI) -> None:
-    app.add_exception_handler(ApiProblem, _api_problem)  # type: ignore[arg-type]
-    app.add_exception_handler(RequestValidationError, _validation)  # type: ignore[arg-type]
-    app.add_exception_handler(StarletteHTTPException, _http)  # type: ignore[arg-type]
-    app.add_exception_handler(UpstreamError, _upstream)  # type: ignore[arg-type]
-    app.add_exception_handler(Exception, _unexpected)
+    # The decorator form keeps each handler's own exception type; add_exception_handler is
+    # typed for handlers that accept any Exception.
+    app.exception_handler(ApiProblem)(_api_problem)
+    app.exception_handler(RequestValidationError)(_validation)
+    app.exception_handler(StarletteHTTPException)(_http)
+    app.exception_handler(UpstreamError)(_upstream)
+    app.exception_handler(Exception)(_unexpected)
     _document_problem_media_type(app)
 
 
@@ -137,6 +139,7 @@ def _document_problem_media_type(app: FastAPI) -> None:
                         content = response.get("content", {})
                         if status[0] in "45" and "application/json" in content:
                             content[MEDIA_TYPE] = content.pop("application/json")
-        return app.openapi_schema  # type: ignore[return-value]
+            app.openapi_schema = schema
+        return app.openapi_schema
 
-    app.openapi = openapi  # type: ignore[method-assign]
+    app.openapi = openapi

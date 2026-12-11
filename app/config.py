@@ -45,5 +45,6 @@ EXAMPLE_PASSWORD_PREFIX = "change-me"  # noqa: S105 - the public placeholder, no
 
 @lru_cache
 def get_settings() -> Settings:
-    # Required fields (jwt_secret) come from the environment or .env, which pyright cannot see.
-    return Settings()  # pyright: ignore[reportCallIssue]
+    # Every field comes from the environment or .env. model_validate({}) states that to the
+    # type checker; Settings() would read as a call missing the required jwt_secret.
+    return Settings.model_validate({})

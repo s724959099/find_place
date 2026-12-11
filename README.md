@@ -66,7 +66,7 @@ uv run uvicorn app.main:create_app --factory
 ## 測試
 
 ```bash
-sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查 + pytest + 全 repo 金鑰掃描
+sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 type ignore 註解）+ pytest + 全 repo 金鑰掃描
 ```
 
 測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 ffmpeg 現場產生的測試影片。
