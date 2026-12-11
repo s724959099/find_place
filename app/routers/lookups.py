@@ -6,6 +6,7 @@ from app import problems
 from app.db import Lookup
 from app.deps import CurrentUser, DbDep
 from app.problems import ApiProblem, Problem
+from app.routers.places import not_found_problem
 from app.schemas import LookupRecord, LookupResponse, LookupResult, LookupSummary, Page
 from app.service import history, owned_lookup, stored_result
 
@@ -39,7 +40,7 @@ def my_lookup(lookup_id: int, user: CurrentUser, db: DbDep) -> LookupRecord:
     response = (
         LookupResponse(**result.model_dump(), lookup_id=row.id, cached=False)
         if isinstance(result, LookupResult)
-        else Problem.model_validate(result.problem(row.id, cached=False).body)
+        else Problem.model_validate(not_found_problem(result, row.id, cached=False))
     )
     return LookupRecord(**_summary(row).model_dump(), response=response)
 

@@ -34,7 +34,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem doc
 
 
 def build_services(settings: Settings) -> tuple[Services, list[Callable[[], None]]]:
-    """Real clients plus the callbacks that release their connections on shutdown."""
+    """Real clients plus the callbacks that release their connections."""
     finder = OpenRouterClient(
         api_key=settings.openrouter_api_key.get_secret_value(),
         caption_model=settings.openrouter_caption_model,
@@ -52,19 +52,20 @@ def build_services(settings: Settings) -> tuple[Services, list[Callable[[], None
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
+    """``services`` is for tests; without it each startup builds real clients and closes them."""
     settings = settings or get_settings()
     for name in ("openrouter_api_key", "google_maps_api_key"):
         if not getattr(settings, name).get_secret_value():
             log.warning("%s is empty: lookups will fail with 502 until it is set", name.upper())
-    closers: list[Callable[[], None]] = []
-    if services is None:
-        services, closers = build_services(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(settings.database_url)
         app.state.sessions = make_sessionmaker(engine)
         seed_demo_users(app.state.sessions, settings.demo_users)
+        closers: list[Callable[[], None]] = []
+        if services is None:
+            app.state.services, closers = build_services(settings)
         try:
             yield
         finally:
@@ -76,7 +77,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         title="Find Place API", version="0.2.0", description=DESCRIPTION, lifespan=lifespan
     )
     app.state.settings = settings
-    app.state.services = services
+    if services is not None:
+        app.state.services = services
     app.state.lookup_limiter = RateLimiter(lambda: settings.lookup_rate_per_minute)
     app.state.login_limiter = RateLimiter(lambda: settings.login_rate_per_minute)
     # Per client address too, so trying many usernames from one machine is also capped.

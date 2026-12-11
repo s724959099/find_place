@@ -6,7 +6,7 @@ from pydantic import AliasChoices, AwareDatetime, BaseModel, Field, field_valida
 
 from app.ig_url import parse_post_url
 from app.locate import Stage
-from app.problems import ApiProblem, Problem
+from app.problems import Problem
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 
@@ -81,17 +81,6 @@ class NotFoundResult(BaseModel):
     shortcode: str
     reason: str
     stages: list[StageOut] = []
-
-    def problem(self, lookup_id: int, cached: bool) -> ApiProblem:
-        return ApiProblem(
-            404,
-            self.code,
-            self.reason,
-            lookup_id=lookup_id,
-            shortcode=self.shortcode,
-            cached=cached,
-            stages=self.stages,
-        )
 
 
 class LookupSummary(BaseModel):
