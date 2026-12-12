@@ -37,8 +37,6 @@ class FakeFetcher:
             shortcode="C-jfnszynMf",
             caption=SAMPLE_CAPTION,
             frames=[b"\xff\xd8frame0", b"\xff\xd8frame1"],
-            audio=b"ID3audio",
-            duration=57.9,
         )
         self.unavailable = unavailable
         self.calls: list[str] = []
@@ -53,15 +51,13 @@ class FakeFetcher:
 class FakeFinder:
     caption_model = "fake/caption"
     vision_model = "fake/vision"
-    audio_model = "fake/audio"
 
     def __init__(
         self,
         caption: Candidate | None = None,
         frames: Candidate | None = None,
-        audio: Candidate | None = None,
     ) -> None:
-        self.results = {"caption": caption, "frames": frames, "audio": audio}
+        self.results = {"caption": caption, "frames": frames}
         self.calls: list[str] = []
         self.error: Exception | None = None
 
@@ -76,9 +72,6 @@ class FakeFinder:
 
     def find_in_frames(self, frames: list[bytes]) -> Candidate | None:
         return self._answer("frames")
-
-    def find_in_audio(self, audio: bytes) -> Candidate | None:
-        return self._answer("audio")
 
 
 class FakePlaces:

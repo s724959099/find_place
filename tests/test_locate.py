@@ -8,24 +8,18 @@ from tests.fakes import CAPTION_HIT, SAMPLE_CAPTION, FakeFinder
 FRAME_HIT = Candidate(
     name="FAGO異法餐盒", address=None, evidence="FAGO異法餐盒開來南高雄囉", frame_index=3
 )
-AUDIO_HIT = Candidate(name="飛狗一發餐盒", address=None, evidence="南高雄文化中心附近")
 
 
-def media(caption: str = SAMPLE_CAPTION, frames: int = 2, audio: bool = True) -> PostMedia:
-    return PostMedia(
-        shortcode="C-jfnszynMf",
-        caption=caption,
-        frames=[b"\xff\xd8"] * frames,
-        audio=b"ID3" if audio else None,
-    )
+def media(caption: str = SAMPLE_CAPTION, frames: int = 2) -> PostMedia:
+    return PostMedia(shortcode="C-jfnszynMf", caption=caption, frames=[b"\xff\xd8"] * frames)
 
 
 def stages(result) -> list[tuple[str, bool, bool]]:
     return [(s.stage, s.ran, s.hit) for s in result.stages]
 
 
-def test_caption_hit_skips_paid_vision_and_audio_calls() -> None:
-    finder = FakeFinder(caption=CAPTION_HIT, frames=FRAME_HIT, audio=AUDIO_HIT)
+def test_caption_hit_skips_the_paid_vision_call() -> None:
+    finder = FakeFinder(caption=CAPTION_HIT, frames=FRAME_HIT)
 
     result = locate(media(), finder)
 
@@ -35,12 +29,11 @@ def test_caption_hit_skips_paid_vision_and_audio_calls() -> None:
     assert stages(result) == [
         ("caption", True, True),
         ("frames", False, False),
-        ("audio", False, False),
     ]
 
 
 def test_frames_are_checked_when_caption_has_nothing() -> None:
-    finder = FakeFinder(caption=None, frames=FRAME_HIT, audio=AUDIO_HIT)
+    finder = FakeFinder(caption=None, frames=FRAME_HIT)
 
     result = locate(media(), finder)
 
@@ -59,18 +52,26 @@ def test_all_stages_miss() -> None:
     assert stages(result) == [
         ("caption", True, False),
         ("frames", True, False),
-        ("audio", True, False),
     ]
 
 
-def test_empty_caption_and_missing_media_are_skipped() -> None:
-    finder = FakeFinder(audio=AUDIO_HIT)
+def test_empty_caption_is_skipped_and_frames_still_run() -> None:
+    finder = FakeFinder(frames=FRAME_HIT)
 
-    result = locate(media(caption="  ", frames=0, audio=True), finder)
+    result = locate(media(caption="  "), finder)
 
-    assert finder.calls == ["audio"]
-    assert result.found_by == "audio"
-    assert stages(result)[0] == ("caption", False, False)
+    assert finder.calls == ["frames"]
+    assert result.found_by == "frames"
+    assert stages(result) == [("caption", False, False), ("frames", True, True)]
+
+
+def test_post_without_frames_skips_the_vision_stage() -> None:
+    finder = FakeFinder()
+
+    result = locate(media(frames=0), finder)
+
+    assert finder.calls == ["caption"]
+    assert stages(result) == [("caption", True, False), ("frames", False, False)]
 
 
 def test_fabricated_address_is_dropped_but_grounded_name_is_kept() -> None:
@@ -117,7 +118,7 @@ def test_too_vague_caption_match_is_not_a_hit() -> None:
     vague = Candidate(name="高雄", address="高雄市", evidence="高雄美食")
     finder = FakeFinder(caption=vague)
 
-    result = locate(media(frames=0, audio=False), finder)
+    result = locate(media(frames=0), finder)
 
     assert result.candidate is None
     assert stages(result)[0] == ("caption", True, False)

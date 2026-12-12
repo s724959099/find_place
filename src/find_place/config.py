@@ -19,7 +19,6 @@ class Settings(BaseSettings):
 
     openrouter_caption_model: str = "typesafe/jev-router"
     openrouter_vision_model: str = "qwen/qwen3.7-flash"
-    openrouter_audio_model: str = "google/gemini-2.5-flash-lite"
 
     database_url: str = "sqlite:///./data/find_place.db"
     token_minutes: int = 30

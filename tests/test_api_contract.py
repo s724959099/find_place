@@ -56,7 +56,7 @@ def test_wrong_password_is_401_problem(client: TestClient) -> None:
 def test_place_not_found_problem_keeps_lookup_context(
     client: TestClient, alice: dict[str, str], finder: FakeFinder
 ) -> None:
-    finder.results.update(caption=None, frames=None, audio=None)
+    finder.results.update(caption=None, frames=None)
 
     body = problem(
         client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice),
@@ -66,7 +66,7 @@ def test_place_not_found_problem_keeps_lookup_context(
 
     assert isinstance(body["lookup_id"], int)
     assert (body["shortcode"], body["cached"]) == ("C-jfnszynMf", False)
-    assert [s["ran"] for s in body["stages"]] == [True, True, True]
+    assert [s["ran"] for s in body["stages"]] == [True, True]
 
 
 def test_unavailable_post_is_404_problem(
@@ -115,7 +115,7 @@ def test_unknown_route_is_404_problem(client: TestClient) -> None:
 def test_a_not_found_lookup_reads_back_as_an_existing_record(
     client: TestClient, alice: dict[str, str], finder: FakeFinder
 ) -> None:
-    finder.results.update(caption=None, frames=None, audio=None)
+    finder.results.update(caption=None, frames=None)
     lookup_id = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).json()[
         "lookup_id"
     ]
@@ -227,6 +227,84 @@ def test_lookups_stored_before_problem_json_still_load(
     assert (record.status_code, record.json()["response"]["code"]) == (200, "place_not_found")
     problem(repeat, 404, "place_not_found")
     assert (repeat.json()["cached"], fetcher.calls) == (True, [])
+
+
+def test_lookups_stored_with_an_audio_stage_load_as_two_stages(
+    client: TestClient, alice: dict[str, str], settings: Settings, fetcher: FakeFetcher
+) -> None:
+    caption_miss = {"stage": "caption", "model": "m", "ran": True, "hit": False}
+    frames_hit = {"stage": "frames", "model": "m", "ran": True, "hit": True}
+    audio_skipped = {"stage": "audio", "model": "m", "ran": False, "hit": False}
+    found = {
+        "shortcode": "C-jfnszynMf",
+        "post_url": SAMPLE_URL,
+        "place": {
+            "name": "FAGO",
+            "address": "802台灣高雄市苓雅區光華一路164號",
+            "latitude": 22.6,
+            "longitude": 120.3,
+            "google_place_id": "ChIJ-old",
+            "google_maps_url": "https://maps.google.com/?cid=1",
+        },
+        "found_by": "frames",
+        "evidence": {
+            "text": "FAGO",
+            "frame_index": 1,
+            "extracted_name": "FAGO",
+            "extracted_address": None,
+        },
+        "stages": [caption_miss, frames_hit, audio_skipped],
+        "media": {"caption_chars": 84, "frames": 2, "audio_seconds": 57.9},
+    }
+    engine = create_engine(settings.database_url)
+    with Session(engine) as db:
+        db.add(
+            Lookup(
+                user_id=1,
+                shortcode="C-jfnszynMf",
+                status_code=200,
+                response_json=json.dumps(found),
+            )
+        )
+        db.commit()
+
+    record = client.get("/lookups/1", headers=alice).json()["response"]
+    repeat = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).json()
+
+    for body in (record, repeat):
+        assert [s["stage"] for s in body["stages"]] == ["caption", "frames"]
+        assert body["media"] == {"caption_chars": 84, "frames": 2}
+    assert (repeat["cached"], fetcher.calls) == (True, [])
+
+
+def test_not_found_lookups_stored_with_an_audio_stage_load_as_two_stages(
+    client: TestClient, alice: dict[str, str], settings: Settings
+) -> None:
+    old_body = {
+        "code": "place_not_found",
+        "shortcode": "C-jfnszynMf",
+        "reason": "No stage found a place in the post.",
+        "stages": [
+            {"stage": "caption", "model": "m", "ran": True, "hit": False},
+            {"stage": "frames", "model": "m", "ran": True, "hit": False},
+            {"stage": "audio", "model": "m", "ran": True, "hit": False},
+        ],
+    }
+    engine = create_engine(settings.database_url)
+    with Session(engine) as db:
+        db.add(
+            Lookup(
+                user_id=1,
+                shortcode="C-jfnszynMf",
+                status_code=404,
+                response_json=json.dumps(old_body),
+            )
+        )
+        db.commit()
+
+    record = client.get("/lookups/1", headers=alice).json()["response"]
+
+    assert [s["stage"] for s in record["stages"]] == ["caption", "frames"]
 
 
 def test_swagger_documents_errors_as_problem_json(client: TestClient) -> None:

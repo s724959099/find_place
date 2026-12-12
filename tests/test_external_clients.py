@@ -19,7 +19,6 @@ def openrouter(handler) -> OpenRouterClient:
         api_key=OR_KEY,
         caption_model="typesafe/jev-router",
         vision_model="qwen/qwen3.7-flash",
-        audio_model="google/gemini-2.5-flash-lite",
         http=httpx.Client(transport=httpx.MockTransport(handler)),
     )
 
@@ -129,23 +128,6 @@ def test_frame_hit_without_index_is_kept() -> None:
     assert candidate == Candidate(
         name="FAGO異法餐盒", address=None, evidence="FAGO異法餐盒", frame_index=None
     )
-
-
-def test_audio_is_sent_as_mp3_input_audio() -> None:
-    rec = Recorder('{"has_place": true, "name": "飛狗一發餐盒", "evidence": "南高雄文化中心附近"}')
-
-    candidate = openrouter(rec).find_in_audio(b"ID3fake")
-
-    assert candidate is not None and candidate.name == "飛狗一發餐盒"
-    assert rec.body["model"] == "google/gemini-2.5-flash-lite"
-    parts = rec.body["messages"][-1]["content"]
-    audio = [p for p in parts if p["type"] == "input_audio"]
-    assert audio == [
-        {
-            "type": "input_audio",
-            "input_audio": {"data": base64.b64encode(b"ID3fake").decode(), "format": "mp3"},
-        }
-    ]
 
 
 def test_openrouter_http_error_raises_without_key() -> None:

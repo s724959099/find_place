@@ -163,6 +163,5 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
         media=MediaOut(
             caption_chars=len(media.caption),
             frames=len(media.frames),
-            audio_seconds=media.duration if media.audio else None,
         ),
     ), True

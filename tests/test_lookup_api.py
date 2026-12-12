@@ -30,11 +30,10 @@ def test_sample_post_returns_place(
     assert body["place"]["google_place_id"] == "ChIJ-sample"
     assert body["found_by"] == "caption"
     assert body["evidence"]["text"] == "📍高雄市苓雅區光華一路164號"
-    assert body["media"] == {"caption_chars": 84, "frames": 2, "audio_seconds": 57.9}
+    assert body["media"] == {"caption_chars": 84, "frames": 2}
     assert [(s["stage"], s["ran"], s["hit"]) for s in body["stages"]] == [
         ("caption", True, True),
         ("frames", False, False),
-        ("audio", False, False),
     ]
     assert finder.calls == ["caption"]
     assert places.queries == ["FAGO異法餐盒苓雅店 高雄市苓雅區光華一路164號"]
@@ -43,14 +42,14 @@ def test_sample_post_returns_place(
 def test_post_without_place_is_404(
     client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
 ) -> None:
-    finder.results.update(caption=None, frames=None, audio=None)
+    finder.results.update(caption=None, frames=None)
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 404
     body = response.json()
     assert body["code"] == "place_not_found"
-    assert [s["ran"] for s in body["stages"]] == [True, True, True]
+    assert [s["ran"] for s in body["stages"]] == [True, True]
     assert places.queries == []
 
 
