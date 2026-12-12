@@ -42,7 +42,7 @@ def my_lookup(lookup_id: int, user: CurrentUser, db: DbDep) -> LookupRecord:
     response = (
         LookupResponse(**result.model_dump(), lookup_id=row.id, cached=False)
         if isinstance(result, LookupResult)
-        else Problem.model_validate(not_found_problem(result, row.id, cached=False))
+        else Problem.model_validate(not_found_problem(result, row.id, cached=False).body)
     )
     return LookupRecord(**_summary(row).model_dump(), response=response)
 
