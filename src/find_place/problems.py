@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.errors import UpstreamError
+from find_place.errors import UpstreamError
 
 MEDIA_TYPE = "application/problem+json"
 log = logging.getLogger("find_place")

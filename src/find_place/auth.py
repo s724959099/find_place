@@ -7,8 +7,8 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import Settings
-from app.db import User
+from find_place.config import Settings
+from find_place.db import User
 
 ALGORITHM = "HS256"
 hasher = PasswordHash.recommended()  # Argon2id

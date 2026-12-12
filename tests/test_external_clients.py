@@ -6,9 +6,9 @@ import json
 import httpx
 import pytest
 
-from app.ai import Candidate, OpenRouterClient
-from app.errors import UpstreamError
-from app.places import GooglePlacesClient
+from find_place.ai import Candidate, OpenRouterClient
+from find_place.errors import UpstreamError
+from find_place.places import GooglePlacesClient
 
 OR_KEY = "test-openrouter-key"
 G_KEY = "test-google-key"

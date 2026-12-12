@@ -32,15 +32,16 @@ class Settings(BaseSettings):
     @classmethod
     def _no_example_passwords(cls, value: str) -> str:
         # Placeholder passwords from .env.example are public on GitHub; never accept them.
-        if EXAMPLE_PASSWORD_PREFIX in value:
+        if TEMPLATE_PLACEHOLDER in value:
             raise ValueError(
-                f"DEMO_USERS still uses the example passwords ({EXAMPLE_PASSWORD_PREFIX}*); "
+                f"DEMO_USERS still uses the example passwords ({TEMPLATE_PLACEHOLDER}*); "
                 "set your own in .env"
             )
         return value
 
 
-EXAMPLE_PASSWORD_PREFIX = "change-me"  # noqa: S105 - the public placeholder, not a secret
+# The marker in .env.example placeholder values, which are public on GitHub.
+TEMPLATE_PLACEHOLDER = "change-me"
 
 
 @lru_cache

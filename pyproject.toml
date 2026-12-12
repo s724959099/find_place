@@ -4,8 +4,10 @@ version = "0.1.0"
 description = "Find the place an Instagram post is about"
 requires-python = ">=3.13"
 dependencies = [
+    "av>=16.0.0",
     "fastapi>=0.167.0",
     "httpx>=0.29.0",
+    "pillow>=12.0.0",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
@@ -14,6 +16,10 @@ dependencies = [
     "uvicorn[standard]>=0.56.0",
     "yt-dlp[curl-cffi,default]>=2026.12.6",
 ]
+
+[build-system]
+requires = ["uv_build>=0.11.17,<0.12.0"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
@@ -24,12 +30,11 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
 addopts = "-q --strict-markers"
 markers = ["settings(**fields): override Settings fields before the app starts"]
 
 [tool.pyright]
-include = ["app", "tests", "scripts"]
+include = ["src", "tests", "scripts"]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.13"
@@ -41,7 +46,9 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "S", "UP"]
-ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S105", "S106", "S603", "S607"]
+# pytest's plain `assert` is the test idiom; S101 only matters in shipped code.
+"tests/*" = ["S101"]
+# This test exercises the real git pre-commit hook, so it has to run git itself.
+"tests/test_secret_scan.py" = ["S101", "S603", "S607"]

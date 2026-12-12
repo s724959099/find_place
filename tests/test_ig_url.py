@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.ig_url import InvalidInstagramUrl, canonical_post_url, parse_post_url
+from find_place.ig_url import InvalidInstagramUrl, canonical_post_url, parse_post_url
 
 
 @pytest.mark.parametrize(

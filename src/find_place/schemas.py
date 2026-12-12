@@ -4,9 +4,9 @@ from typing import Literal
 
 from pydantic import AliasChoices, AwareDatetime, BaseModel, Field, field_validator
 
-from app.ig_url import parse_post_url
-from app.locate import Stage
-from app.problems import Problem
+from find_place.ig_url import parse_post_url
+from find_place.locate import Stage
+from find_place.problems import Problem
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 
@@ -105,5 +105,5 @@ class Page[T](BaseModel):
 
 class Token(BaseModel):
     access_token: str
-    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth2 token type, not a secret
+    token_type: Literal["bearer"] = Field(default="bearer", description="Always `bearer`.")
     expires_in: int = Field(description="Seconds until the token expires.")
