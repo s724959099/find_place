@@ -13,12 +13,12 @@ from httpx2 import Response
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from ai import OpenRouterClient
-from config import Settings
-from db import Lookup
-from deps import SettingsDep, get_services
-from places import GooglePlacesClient
-from service import Services
+from api.deps import SettingsDep, get_services
+from clients.ai_client import OpenRouterClient
+from clients.google_places import GooglePlacesClient
+from core.config import Settings
+from models.lookup import Lookup
+from services.place_service import Services
 from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 PROBLEM = "application/problem+json"

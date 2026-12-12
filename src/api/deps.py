@@ -14,16 +14,19 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session, sessionmaker
 
-from ai import OpenRouterClient
-from auth import InvalidToken, seed_demo_users, user_from_token
-from config import Settings, get_settings
-from db import User, make_engine, make_sessionmaker
-from media import fetch_post
-from places import GooglePlacesClient
-from problems import ApiProblem
-from rate_limit import RateLimiter
-from schemas import LookupRequest
-from service import Services
+from api.problems import ApiProblem
+from clients.ai_client import OpenRouterClient
+from clients.google_places import GooglePlacesClient
+from clients.instagram import fetch_post
+from core.config import Settings, get_settings
+from core.database import make_engine, make_sessionmaker
+from core.rate_limit import RateLimiter
+from core.security import InvalidToken
+from models import create_tables
+from models.user import User
+from schemas.lookup import LookupRequest
+from services.auth_service import seed_demo_users, user_from_token
+from services.place_service import Services
 
 log = logging.getLogger("find_place")
 
@@ -37,6 +40,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings, scope="lifespan")]
 
 def _sessions(settings: SettingsDep) -> Iterator[sessionmaker[Session]]:
     engine = make_engine(settings.database_url)
+    create_tables(engine)
     try:
         sessions = make_sessionmaker(engine)
         seed_demo_users(sessions, settings.demo_users)

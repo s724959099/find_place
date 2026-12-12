@@ -5,10 +5,10 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from pydantic_settings import SettingsConfigDict
 
-from ai import Candidate
-from config import Settings
-from media import PostMedia, PostUnavailable
-from places import Place
+from clients.ai_client import Candidate
+from clients.google_places import Place
+from clients.instagram import PostMedia, PostUnavailable
+from core.config import Settings
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 SAMPLE_CAPTION = (

@@ -1,30 +1,11 @@
-"""Request and response shapes; these are what Swagger shows."""
+"""What one lookup produced, as stored with it."""
 
 from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, AwareDatetime, BaseModel, BeforeValidator, Field, field_validator
+from pydantic import AliasChoices, BaseModel, BeforeValidator, Field
 
-from ig_url import parse_post_url
-from locate import Stage
-from problems import Problem
-
-SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
-
+Stage = Literal["caption", "frames"]
 NotFoundCode = Literal["place_not_found", "post_unavailable"]
-
-
-class LookupRequest(BaseModel):
-    url: str = Field(
-        max_length=2048,
-        description="Public Instagram post or reel URL.",
-        examples=[SAMPLE_URL],
-    )
-
-    @field_validator("url")
-    @classmethod
-    def must_be_instagram_post(cls, value: str) -> str:
-        parse_post_url(value)  # raises InvalidInstagramUrl (a ValueError) -> HTTP 422
-        return value
 
 
 class PlaceOut(BaseModel):
@@ -77,11 +58,6 @@ class LookupResult(BaseModel):
     media: MediaOut
 
 
-class LookupResponse(LookupResult):
-    lookup_id: int
-    cached: bool = Field(description="True when this is a stored answer from the last 24 hours.")
-
-
 class NotFoundResult(BaseModel):
     """No place, as stored with the lookup; served as a 404 problem."""
 
@@ -90,29 +66,3 @@ class NotFoundResult(BaseModel):
     shortcode: str
     reason: str
     stages: Stages = []
-
-
-class LookupSummary(BaseModel):
-    id: int
-    shortcode: str
-    status_code: int = Field(description="What POST /places/lookup answered: 200 or 404.")
-    created_at: AwareDatetime
-
-
-class LookupRecord(LookupSummary):
-    response: LookupResponse | Problem = Field(
-        description="The body POST /places/lookup returned for this lookup."
-    )
-
-
-class Page[T](BaseModel):
-    items: list[T]
-    total: int
-    limit: int
-    offset: int
-
-
-class Token(BaseModel):
-    access_token: str
-    token_type: Literal["bearer"] = Field(default="bearer", description="Always `bearer`.")
-    expires_in: int = Field(description="Seconds until the token expires.")

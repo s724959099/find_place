@@ -1,9 +1,8 @@
-"""FastAPI application. Run with: uv run fastapi dev src/main.py"""
+"""FastAPI application. Run with: uv run python src/main.py (port 5000)"""
 
 from fastapi import FastAPI
 
-import problems
-from routers import auth, lookups, meta, places
+from api import auth, lookups, meta, places, problems
 
 DESCRIPTION = """
 Paste a public Instagram post URL and get back the place it is about.
@@ -22,3 +21,9 @@ app.include_router(auth.router)
 app.include_router(places.router)
 app.include_router(lookups.router)
 problems.install(app)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, port=5000)

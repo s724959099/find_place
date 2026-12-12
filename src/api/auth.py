@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
 
-import problems
-from auth import authenticate, create_token
-from deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
-from problems import ApiProblem
-from schemas import Token
+from api import problems
+from api.deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
+from api.problems import ApiProblem
+from core.security import create_token
+from schemas.auth import Token
+from services.auth_service import authenticate
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

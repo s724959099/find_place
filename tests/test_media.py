@@ -9,7 +9,7 @@ from pathlib import Path
 import av
 from PIL import Image
 
-from media import extract_frames
+from clients.instagram import extract_frames
 
 FPS = 10
 SAMPLE_RATE = 16_000

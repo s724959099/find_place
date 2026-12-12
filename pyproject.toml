@@ -45,11 +45,18 @@ target-version = "py313"
 select = ["E", "F", "I", "B", "S", "UP", "TID"]
 
 [tool.ruff.lint.flake8-tidy-imports]
-# Modules in src/ import each other by name (`from ai import OpenRouterClient`).
+# Packages under src/ import each other by absolute path (`from core.config import Settings`).
 ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
+# The outermost layer may import `api` (see banned-api below).
+"src/api/*" = ["TID251"]
+"src/main.py" = ["TID251"]
 # pytest's plain `assert` is the test idiom; S101 only matters in shipped code.
-"tests/*" = ["S101"]
+"tests/*" = ["S101", "TID251"]
 # This test exercises the real git pre-commit hook, so it has to run git itself.
 "tests/test_secret_scan.py" = ["S603"]
+
+# Import direction: only `api` (and main.py and tests) may import `api`.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"api".msg = "api is the outermost layer; no other package may import it."
