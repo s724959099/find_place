@@ -17,4 +17,6 @@ data/
 .DS_Store
 
 # agent working notes (local only)
-.omp/
+.omp/*
+!/.omp/rules/
+!/.omp/lessons/
