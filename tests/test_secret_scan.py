@@ -9,7 +9,15 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_secrets.py"
-GIT = shutil.which("git") or "git"  # absolute path, so the hook test runs the git we expect
+GIT_PATH = shutil.which("git")
+
+
+def git_exe() -> str:
+    """The absolute git path, so the hook tests run the git we expect."""
+    if GIT_PATH is None:
+        pytest.skip("git is required")
+    return GIT_PATH
+
 
 # Built at runtime so this test file itself never contains a key-shaped literal.
 FAKE_GOOGLE_KEY = "AIza" + "Sy" + "A" * 33
@@ -22,7 +30,7 @@ ISOLATED_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run([GIT, *args], cwd=repo, check=True, capture_output=True, env=ISOLATED_ENV)
+    subprocess.run([git_exe(), *args], cwd=repo, check=True, capture_output=True, env=ISOLATED_ENV)
 
 
 @pytest.fixture
@@ -109,7 +117,7 @@ def _install_hook(repo: Path) -> None:
 
 def _commit(repo: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [GIT, "commit", "-m", "change"],
+        [git_exe(), "commit", "-m", "change"],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -118,7 +126,7 @@ def _commit(repo: Path) -> subprocess.CompletedProcess[str]:
 
 
 def _has_commits(repo: Path) -> bool:
-    log = subprocess.run([GIT, "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
+    log = subprocess.run([git_exe(), "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
     return log.returncode == 0
 
 
