@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends
 
-from app import problems
-from app.auth import authenticate, create_token
-from app.deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
-from app.problems import ApiProblem
-from app.schemas import Token
+from find_place import problems
+from find_place.auth import authenticate, create_token
+from find_place.deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
+from find_place.problems import ApiProblem
+from find_place.schemas import Token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

@@ -29,30 +29,26 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _scan_staged(repo: Path) -> subprocess.CompletedProcess[str]:
+def _scan(snapshot: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--staged"],
-        cwd=repo,
+        [sys.executable, str(SCRIPT), str(snapshot)],
         capture_output=True,
         text=True,
-        env=ISOLATED_ENV,
     )
 
 
-def test_clean_staged_file_passes(repo: Path) -> None:
-    (repo / "app.py").write_text("API_KEY = settings.google_maps_api_key\n")
-    _git(repo, "add", "app.py")
+def test_clean_file_passes(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("API_KEY = settings.google_maps_api_key\n")
 
-    result = _scan_staged(repo)
+    result = _scan(tmp_path)
 
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_google_key_in_python_is_blocked(repo: Path) -> None:
-    (repo / "config.py").write_text(f'KEY = "{FAKE_GOOGLE_KEY}"\n')
-    _git(repo, "add", "config.py")
+def test_google_key_in_python_is_blocked(tmp_path: Path) -> None:
+    (tmp_path / "config.py").write_text(f'KEY = "{FAKE_GOOGLE_KEY}"\n')
 
-    result = _scan_staged(repo)
+    result = _scan(tmp_path)
 
     assert result.returncode == 1
     assert "config.py:1" in result.stdout
@@ -61,37 +57,41 @@ def test_google_key_in_python_is_blocked(repo: Path) -> None:
     assert FAKE_GOOGLE_KEY not in result.stdout
 
 
-def test_openrouter_key_in_markdown_is_blocked(repo: Path) -> None:
-    (repo / "notes.md").write_text(f"# setup\n\nexport OPENROUTER_API_KEY={FAKE_OPENROUTER_KEY}\n")
-    _git(repo, "add", "notes.md")
+def test_openrouter_key_in_nested_markdown_is_blocked(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "notes.md").write_text(
+        f"# setup\n\nexport OPENROUTER_API_KEY={FAKE_OPENROUTER_KEY}\n"
+    )
 
-    result = _scan_staged(repo)
+    result = _scan(tmp_path)
 
     assert result.returncode == 1
-    assert "notes.md:3" in result.stdout
+    assert "docs/notes.md:3" in result.stdout
     assert "OpenRouter API key" in result.stdout
 
 
-def test_force_added_env_file_is_blocked(repo: Path) -> None:
-    (repo / ".env").write_text("JWT_SECRET=whatever\n")
-    _git(repo, "add", "-f", ".env")
+def test_env_file_is_blocked(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("JWT_SECRET=whatever\n")
 
-    result = _scan_staged(repo)
+    result = _scan(tmp_path)
 
     assert result.returncode == 1
     assert ".env" in result.stdout
 
 
-def test_env_example_with_empty_values_passes(repo: Path) -> None:
-    (repo / ".env.example").write_text("OPENROUTER_API_KEY=\nGOOGLE_MAPS_API_KEY=\n")
-    _git(repo, "add", ".env.example")
+def test_env_example_with_empty_values_passes(tmp_path: Path) -> None:
+    (tmp_path / ".env.example").write_text("OPENROUTER_API_KEY=\nGOOGLE_MAPS_API_KEY=\n")
 
-    result = _scan_staged(repo)
+    result = _scan(tmp_path)
 
     assert result.returncode == 0, result.stdout
 
 
-def test_installed_pre_commit_hook_blocks_a_real_commit(repo: Path) -> None:
+def test_missing_snapshot_dir_is_a_usage_error(tmp_path: Path) -> None:
+    assert _scan(tmp_path / "nope").returncode == 2
+
+
+def _install_hook(repo: Path) -> None:
     root = SCRIPT.parents[1]
     (repo / "scripts").mkdir()
     for script in ("check_secrets.py", "verify.sh"):
@@ -103,18 +103,55 @@ def test_installed_pre_commit_hook_blocks_a_real_commit(repo: Path) -> None:
     _git(repo, "config", "core.hooksPath", ".githooks")
     _git(repo, "config", "user.email", "t@example.com")
     _git(repo, "config", "user.name", "t")
-    (repo / "settings.py").write_text(f'GOOGLE = "{FAKE_GOOGLE_KEY}"\n')
-    _git(repo, "add", "settings.py")
 
-    result = subprocess.run(
-        ["git", "commit", "-m", "add settings"],
+
+def _commit(repo: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "commit", "-m", "change"],
         cwd=repo,
         capture_output=True,
         text=True,
         env=ISOLATED_ENV,
     )
 
+
+def _has_commits(repo: Path) -> bool:
+    log = subprocess.run(["git", "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
+    return log.returncode == 0
+
+
+def test_installed_pre_commit_hook_blocks_a_real_commit(repo: Path) -> None:
+    _install_hook(repo)
+    (repo / "settings.py").write_text(f'GOOGLE = "{FAKE_GOOGLE_KEY}"\n')
+    _git(repo, "add", "settings.py")
+
+    result = _commit(repo)
+
     assert result.returncode != 0
     assert "settings.py:1" in result.stdout + result.stderr
-    log = subprocess.run(["git", "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
-    assert log.returncode != 0  # no commit was created
+    assert not _has_commits(repo)
+
+
+def test_hook_scans_the_staged_content_not_the_working_tree(repo: Path) -> None:
+    _install_hook(repo)
+    (repo / "settings.py").write_text(f'GOOGLE = "{FAKE_GOOGLE_KEY}"\n')
+    _git(repo, "add", "settings.py")
+    (repo / "settings.py").write_text("GOOGLE = settings.google_maps_api_key\n")  # not staged
+
+    result = _commit(repo)
+
+    assert result.returncode != 0
+    assert "settings.py:1" in result.stdout + result.stderr
+    assert not _has_commits(repo)
+
+
+def test_hook_blocks_a_force_added_env_file(repo: Path) -> None:
+    _install_hook(repo)
+    (repo / ".env").write_text("JWT_SECRET=whatever\n")
+    _git(repo, "add", "-f", ".env")
+
+    result = _commit(repo)
+
+    assert result.returncode != 0
+    assert ".env" in result.stdout + result.stderr
+    assert not _has_commits(repo)

@@ -14,7 +14,7 @@
 | 項目 | 版本 | 用途 |
 |---|---|---|
 | [uv](https://docs.astral.sh/uv/) | 0.8+ | 安裝 Python 3.13 與套件 |
-| ffmpeg | 6+ | 影片抽格、抽音軌（`brew install ffmpeg` / `apt install ffmpeg`） |
+| ffmpeg | 6+ | 給 yt-dlp 合併影片與音軌（`brew install ffmpeg` / `apt install ffmpeg`）；抽格與抽音軌用 PyAV，在程式內解碼，不另起程式 |
 | OpenRouter 金鑰 | — | https://openrouter.ai/settings/keys |
 | Google Maps 金鑰 | — | Google Cloud 啟用 **Places API (New)**，金鑰限制只能用這個 API |
 
@@ -27,7 +27,7 @@ cp .env.example .env
 # JWT_SECRET 填一串亂數：python -c "import secrets;print(secrets.token_urlsafe(48))"
 # DEMO_USERS 改成你自己的示範帳密，例如 alice:<密碼>,bob:<密碼>
 git config core.hooksPath .githooks   # 提交前：lint、格式、型別、金鑰；推送前：完整驗證
-uv run uvicorn app.main:create_app --factory
+uv run uvicorn find_place.main:create_app --factory
 ```
 
 打開 http://127.0.0.1:8000/docs 。啟動時會依 `DEMO_USERS` 建立示範帳號（帳號已存在而密碼改了，就換成新密碼；仍是 `change-me-*` 範例密碼時拒絕啟動）。
@@ -66,10 +66,10 @@ uv run uvicorn app.main:create_app --factory
 ## 測試
 
 ```bash
-sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 type ignore 註解）+ pytest + 全 repo 金鑰掃描
+sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 noqa 與 type ignore 註解）+ pytest + 全 repo 金鑰掃描
 ```
 
-測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 ffmpeg 現場產生的測試影片。
+測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 PyAV 現場產生的測試影片。
 
 ## API 一覽
 

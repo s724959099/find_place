@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
-from app.config import Settings
+from find_place.config import Settings
+from find_place.schemas import Token
 from tests.conftest import (
     SAMPLE_URL,
     FakeFetcher,
@@ -24,9 +25,8 @@ def test_demo_user_gets_bearer_token(client: TestClient) -> None:
     response = client.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
 
     assert response.status_code == 200
-    body = response.json()
-    assert body["token_type"] == "bearer"
-    assert body["access_token"]
+    token = Token.model_validate(response.json())  # token_type must be the literal "bearer"
+    assert token.access_token
 
 
 def test_wrong_password_and_unknown_user_look_the_same(client: TestClient) -> None:
@@ -103,7 +103,7 @@ def test_login_spraying_many_usernames_is_limited_per_client(client: TestClient)
 
 
 def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
-    from app.service import Services
+    from find_place.service import Services
 
     services = Services(fetch=FakeFetcher(), finder=FakeFinder(), places=FakePlaces())
     with TestClient(make_app(settings, services)) as first:

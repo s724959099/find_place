@@ -25,8 +25,8 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 
 - **說明文字**：中繼資料的 `description`，就是貼文內文。很多美食帳號會把地址直接寫在這裡（範例貼文有一行 `📍高雄市苓雅區光華一路164號`）。
 - **影片**：下載 720p 以下的影片與音軌，存在每次請求專屬的暫存資料夾，請求結束就刪除。
-- **畫面**：`ffmpeg` 取第 0 秒一格，之後每 3 秒一格，最多 20 格、寬度縮到 720 以下的 JPEG。第 0 秒一定取，因為標題字卡通常在開頭。
-- **口白**：`ffmpeg` 抽成 16 kHz 單聲道、32 kbps 的 MP3（58 秒影片約 226 KB），送給能聽聲音的模型。
+- **畫面**：PyAV 在程式內解碼，取第 0 秒一格，之後每 3 秒一格，最多 20 格、寬度縮到 720 以下的 JPEG。第 0 秒一定取，因為標題字卡通常在開頭。
+- **口白**：PyAV 抽成 16 kHz 單聲道、32 kbps 的 MP3（58 秒影片約 226 KB），送給能聽聲音的模型。
 
 為什麼三種都要：同一篇貼文裡三者資訊量不同。範例貼文的口白只說「南高雄文化中心附近」、店名被聽成「飛狗」，畫面字幕寫「FAGO異法餐盒開來南高雄囉」，只有說明文字有完整地址。別的貼文可能反過來，地址只出現在畫面上。
 
@@ -78,14 +78,14 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 
 | 檔案 | 責任 |
 |---|---|
-| `app/ig_url.py` | 網址檢查與組回網址 |
-| `app/media.py` | yt-dlp 抓貼文、ffmpeg 抽格與音軌 |
-| `app/ai.py` | OpenRouter 三種呼叫與 JSON 解析 |
-| `app/locate.py` | 分關流程與原文比對 |
-| `app/places.py` | Google Places 呼叫 |
-| `app/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
-| `app/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
-| `app/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
-| `app/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
-| `app/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
-| `app/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |
+| `src/find_place/ig_url.py` | 網址檢查與組回網址 |
+| `src/find_place/media.py` | yt-dlp 抓貼文、PyAV 抽格與音軌（不起子行程） |
+| `src/find_place/ai.py` | OpenRouter 三種呼叫與 JSON 解析 |
+| `src/find_place/locate.py` | 分關流程與原文比對 |
+| `src/find_place/places.py` | Google Places 呼叫 |
+| `src/find_place/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
+| `src/find_place/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
+| `src/find_place/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
+| `src/find_place/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
+| `src/find_place/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
+| `src/find_place/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |

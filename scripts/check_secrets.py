@@ -1,16 +1,18 @@
 """Block commits that would publish a secret.
 
 Usage:
-    python scripts/check_secrets.py --staged   # what is about to be committed (pre-commit)
-    python scripts/check_secrets.py --all      # every tracked file (pre-push / CI)
+    python scripts/check_secrets.py SNAPSHOT_DIR
+
+SNAPSHOT_DIR holds a copy of the files to check: `scripts/verify.sh` exports the staged files
+(pre-commit) or every tracked file (pre-push) there, so this script never runs git itself.
 
 Exit code 1 lists each finding as ``path:line  kind``; the secret value itself is never printed.
 """
 
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
@@ -51,18 +53,12 @@ def scan_path_policy(path: str) -> list[Finding]:
     return []
 
 
-def _git(*args: str) -> bytes:
-    return subprocess.run(["git", *args], check=True, capture_output=True).stdout  # noqa: S603, S607
-
-
-def _staged_files() -> list[tuple[str, bytes]]:
-    names = _git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split(b"\0")
-    return [(n.decode(), _git("show", f":{n.decode()}")) for n in names if n]
-
-
-def _tracked_files() -> list[tuple[str, bytes]]:
-    names = _git("ls-files", "-z").split(b"\0")
-    return [(n.decode(), _git("show", f":{n.decode()}")) for n in names if n]
+def snapshot_files(root: Path) -> list[tuple[str, bytes]]:
+    return [
+        (path.relative_to(root).as_posix(), path.read_bytes())
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    ]
 
 
 def scan(files: list[tuple[str, bytes]]) -> list[Finding]:
@@ -76,14 +72,10 @@ def scan(files: list[tuple[str, bytes]]) -> list[Finding]:
 
 
 def main(argv: list[str]) -> int:
-    if argv == ["--staged"]:
-        files = _staged_files()
-    elif argv == ["--all"]:
-        files = _tracked_files()
-    else:
+    if len(argv) != 1 or not Path(argv[0]).is_dir():
         print(__doc__, file=sys.stderr)
         return 2
-    findings = scan(files)
+    findings = scan(snapshot_files(Path(argv[0])))
     if not findings:
         return 0
     print("Secret scan blocked this change:")

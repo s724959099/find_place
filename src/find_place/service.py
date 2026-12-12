@@ -14,12 +14,12 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db import Lookup, User, utcnow
-from app.ig_url import canonical_post_url
-from app.locate import AddressFinder, google_query, locate
-from app.media import PostMedia, PostUnavailable
-from app.places import Place
-from app.schemas import (
+from find_place.db import Lookup, User, utcnow
+from find_place.ig_url import canonical_post_url
+from find_place.locate import AddressFinder, google_query, locate
+from find_place.media import PostMedia, PostUnavailable
+from find_place.places import Place
+from find_place.schemas import (
     Evidence,
     LookupResult,
     MediaOut,

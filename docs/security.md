@@ -12,7 +12,7 @@
 | 6 | **SQL Injection** | 全部透過 SQLAlchemy ORM，查詢參數化，沒有字串拼接的 SQL | 程式碼中沒有 `text()` 拼接使用者輸入（測試只在讀雜湊時用固定 SQL） | 檢查程式碼 |
 | 7 | **錯誤回應洩漏內部資訊** | 所有錯誤是固定格式的 problem 文件；未預期錯誤統一回 `500`、`code: internal_error`，堆疊只寫伺服器日誌；外部服務失敗回 `502` 只帶服務名稱，不帶對方的錯誤訊息（可能含金鑰）；`422` 只回欄位位置與訊息，不回送使用者輸入 | `test_unexpected_error_is_500_problem_without_internals`（錯誤訊息裡的密碼沒出現在回應）、`test_upstream_failure_is_502_and_hides_provider_message`（Google 錯誤訊息裡的金鑰沒出現在回應）、`test_openrouter_http_error_raises_without_key`、`test_google_error_raises_without_key` | 通過 |
 | 8 | **濫用造成費用暴增**：有人狂打 API，燒 OpenRouter／Google 額度 | 每人每分鐘最多 5 次查詢（`429` + `Retry-After`）；同人同篇 24 小時內回快取；分關判斷找到就停 | `test_lookups_are_rate_limited_per_user`、`test_repeat_lookup_returns_cached_result_without_refetching`、`test_caption_hit_skips_paid_vision_and_audio_calls` | 通過 |
-| 9 | **未授權資料** | 只抓公開貼文，不登入 IG、不使用 cookie；下載的影片、畫面、音軌放在每次請求的暫存資料夾，結束即刪除，資料庫只存回應 JSON | 架構限制（`app/media.py` 沒有登入參數） | 設計 |
+| 9 | **未授權資料** | 只抓公開貼文，不登入 IG、不使用 cookie；下載的影片、畫面、音軌放在每次請求的暫存資料夾，結束即刪除，資料庫只存回應 JSON | 架構限制（`src/find_place/media.py` 沒有登入參數） | 設計 |
 
 ## 不在範圍內
 
