@@ -5,6 +5,9 @@ from functools import lru_cache
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The marker in .env.example placeholder values, which are public on GitHub.
+TEMPLATE_PLACEHOLDER = "change-me"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -38,10 +41,6 @@ class Settings(BaseSettings):
                 "set your own in .env"
             )
         return value
-
-
-# The marker in .env.example placeholder values, which are public on GitHub.
-TEMPLATE_PLACEHOLDER = "change-me"
 
 
 @lru_cache

@@ -9,9 +9,10 @@ static_checks() {
     uv run --quiet ruff check .
     uv run --quiet ruff format --check .
     uv run --quiet pyright
-    # A lint or type error is fixed in the code, never silenced: no `noqa`, `type: ignore`
-    # or `pyright: ignore`.
-    if git grep -niIE '#[[:space:]]*((type|pyright):[[:space:]]*ignore|noqa)' -- '*.py'; then
+    # A lint or type error is fixed in the code, never silenced: no `noqa` in any form (line or
+    # `# ruff: noqa` file-wide), no `type: ignore`, and no `# pyright:` comments at all (type
+    # check settings live only in [tool.pyright]).
+    if git grep -niIE '#.*noqa|#[[:space:]]*type:[[:space:]]*ignore|#[[:space:]]*pyright:' -- '*.py'; then
         echo "verify: suppression comments are not allowed; fix the code instead" >&2
         exit 1
     fi
@@ -21,10 +22,13 @@ static_checks() {
 # scanner reads the index content rather than the working tree, and never runs git itself.
 secret_scan() {
     snapshot=$(mktemp -d)
-    trap 'rm -rf "$snapshot"' EXIT
+    trap 'rm -rf "$snapshot" "$snapshot.list"' EXIT
+    trap 'exit 130' INT TERM
     if [ "$1" = "staged" ]; then
-        git diff --cached --name-only --diff-filter=ACMR -z |
-            git checkout-index --stdin -z --prefix="$snapshot/"
+        # Listed to a file first: in a POSIX sh pipe a failing `git diff` would go unnoticed and
+        # the scan would pass on an empty snapshot.
+        git diff --cached --name-only --diff-filter=ACMR -z >"$snapshot.list"
+        git checkout-index --stdin -z --prefix="$snapshot/" <"$snapshot.list"
     else
         git checkout-index --all --prefix="$snapshot/"
     fi

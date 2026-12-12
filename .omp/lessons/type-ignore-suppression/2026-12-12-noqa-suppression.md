@@ -20,3 +20,13 @@ tests/_probe_variant.py:1:import os  # NOQA
 verify: suppression comments are not allowed; fix the code instead
 variant exit 1
 ```
+
+```text
+$ sh scripts/verify.sh --pre-commit   # 審查補的變體：整檔壓制
+tests/_probe_variant.py:1:# ruff: noqa: S603
+verify: suppression comments are not allowed; fix the code instead
+[# ruff: noqa: S603] exit 1
+tests/_probe_variant.py:1:# pyright: basic
+verify: suppression comments are not allowed; fix the code instead
+[# pyright: basic] exit 1
+```
