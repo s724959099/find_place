@@ -4,21 +4,14 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
 from config import Settings
 from schemas import Token
-from tests.fakes import (
-    SAMPLE_URL,
-    FakeFetcher,
-    FakeFinder,
-    FakePlaces,
-    IsolatedSettings,
-    login,
-    make_app,
-)
+from tests.fakes import SAMPLE_URL, FakeFetcher, IsolatedSettings, login
 
 
 def test_demo_user_gets_bearer_token(client: TestClient) -> None:
@@ -103,15 +96,12 @@ def test_login_spraying_many_usernames_is_limited_per_client(client: TestClient)
     assert statuses == [401] * 10 + [429]
 
 
-def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
-    from service import Services
-
-    services = Services(fetch=FakeFetcher(), finder=FakeFinder(), places=FakePlaces())
-    with TestClient(make_app(settings, services)) as first:
+def test_changing_demo_password_in_env_takes_effect(app: FastAPI, settings: Settings) -> None:
+    with TestClient(app) as first:
         login(first, "alice", "pw-alice")
 
     settings.demo_users = "alice:new-alice-pw,bob:pw-bob"
-    with TestClient(make_app(settings, services)) as second:
+    with TestClient(app) as second:
         old = second.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
         login(second, "alice", "new-alice-pw")
 
