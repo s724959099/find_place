@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from api import problems
 from api.deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
-from api.problems import ApiProblem
+from api.problems import ApiException
 from core.security import create_token
 from schemas.auth import Token
 from services.auth_service import authenticate
@@ -20,7 +20,9 @@ def login(form: LoginForm, db: DbDep, settings: SettingsDep) -> Token:
     """OAuth2 password flow; Swagger's **Authorize** button calls this for you."""
     user = authenticate(db, form.username, form.password)
     if user is None:
-        raise ApiProblem(401, "invalid_credentials", "Wrong username or password.", headers=BEARER)
+        raise ApiException(
+            401, "invalid_credentials", "Wrong username or password.", headers=BEARER
+        )
     return Token(
         access_token=create_token(user.username, settings),
         expires_in=settings.token_minutes * 60,

@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from api import problems
 from api.deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
-from api.problems import ApiProblem
+from api.problems import ApiException
 from core.instagram_url import parse_post_url
 from schemas.lookup import LookupResponse
 from schemas.place import LookupResult, NotFoundResult
@@ -30,15 +30,15 @@ def lookup_place(
     """
     outcome = run_lookup(db, user, parse_post_url(body.url), services, settings.cache_hours)
     if not isinstance(outcome.result, LookupResult):
-        raise not_found_problem(outcome.result, outcome.lookup_id, outcome.cached)
+        raise not_found_exception(outcome.result, outcome.lookup_id, outcome.cached)
     return LookupResponse(
         **outcome.result.model_dump(), lookup_id=outcome.lookup_id, cached=outcome.cached
     )
 
 
-def not_found_problem(result: NotFoundResult, lookup_id: int, cached: bool) -> ApiProblem:
+def not_found_exception(result: NotFoundResult, lookup_id: int, cached: bool) -> ApiException:
     """The 404 problem for a lookup that found no place."""
-    return ApiProblem(
+    return ApiException(
         404,
         result.code,
         result.reason,
