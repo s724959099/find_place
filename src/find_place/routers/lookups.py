@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from find_place import problems
-from find_place.db import Lookup
-from find_place.deps import CurrentUser, DbDep
-from find_place.problems import ApiProblem, Problem
-from find_place.routers.places import not_found_problem
-from find_place.schemas import LookupRecord, LookupResponse, LookupResult, LookupSummary, Page
-from find_place.service import history, owned_lookup, stored_result
+from .. import problems
+from ..db import Lookup
+from ..deps import CurrentUser, DbDep
+from ..problems import ApiProblem, Problem
+from ..routers.places import not_found_problem
+from ..schemas import LookupRecord, LookupResponse, LookupResult, LookupSummary, Page
+from ..service import history, owned_lookup, stored_result
 
 router = APIRouter(prefix="/lookups", tags=["history"])
 

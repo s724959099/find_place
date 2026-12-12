@@ -13,8 +13,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from find_place.ai import Candidate
-from find_place.media import PostMedia
+from .ai import Candidate
+from .media import PostMedia
 
 Stage = Literal["caption", "frames", "audio"]
 

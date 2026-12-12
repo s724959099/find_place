@@ -1,4 +1,4 @@
-"""Password hashing, demo users and JWT access tokens. FastAPI wiring lives in find_place.deps."""
+"""Password hashing, demo users and JWT access tokens. FastAPI wiring lives in deps."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -7,8 +7,8 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from find_place.config import Settings
-from find_place.db import User
+from .config import Settings
+from .db import User
 
 ALGORITHM = "HS256"
 hasher = PasswordHash.recommended()  # Argon2id

@@ -4,9 +4,9 @@ from typing import Literal
 
 from pydantic import AliasChoices, AwareDatetime, BaseModel, Field, field_validator
 
-from find_place.ig_url import parse_post_url
-from find_place.locate import Stage
-from find_place.problems import Problem
+from .ig_url import parse_post_url
+from .locate import Stage
+from .problems import Problem
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 

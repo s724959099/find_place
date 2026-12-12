@@ -18,7 +18,7 @@ from av.error import FFmpegError
 from PIL import Image
 from yt_dlp.utils import DownloadError
 
-from find_place.ig_url import canonical_post_url
+from .ig_url import canonical_post_url
 
 log = logging.getLogger("find_place.media")
 MAX_FRAME_WIDTH = 720
