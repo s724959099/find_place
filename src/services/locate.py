@@ -10,13 +10,12 @@ their check.
 
 import re
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Protocol
 
-from ai import Candidate
-from errors import UpstreamError
-from media import PostMedia
-
-Stage = Literal["caption", "frames"]
+from clients.ai_client import Candidate
+from clients.instagram import PostMedia
+from core.errors import UpstreamError
+from schemas.place import Stage
 
 
 class AddressFinder(Protocol):

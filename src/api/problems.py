@@ -15,25 +15,13 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from errors import UpstreamError
+from core.errors import UpstreamError
+from schemas.problem import Problem
 
 MEDIA_TYPE = "application/problem+json"
 log = logging.getLogger("find_place")
-
-
-class Problem(BaseModel):
-    """Schema shown in Swagger for every error response."""
-
-    model_config = ConfigDict(extra="allow")
-
-    type: str = "about:blank"
-    title: str = Field(description="HTTP status phrase.")
-    status: int
-    detail: str = Field(description="Human-readable explanation.")
-    code: str = Field(description="Stable machine-readable error code.")
 
 
 def problem_body(status: int, code: str, detail: str, **extensions: Any) -> dict[str, Any]:

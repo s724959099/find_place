@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import main
-from config import Settings, get_settings
-from deps import get_services
-from service import Services
+from api.deps import get_services
+from core.config import Settings, get_settings
+from services.place_service import Services
 from tests.fakes import CAPTION_HIT, FakeFetcher, FakeFinder, FakePlaces, IsolatedSettings
 
 

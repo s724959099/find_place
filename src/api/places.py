@@ -3,11 +3,12 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-import problems
-from deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
-from ig_url import parse_post_url
-from schemas import LookupResponse, LookupResult, NotFoundResult
-from service import run_lookup
+from api import problems
+from api.deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
+from core.instagram_url import parse_post_url
+from schemas.lookup import LookupResponse
+from schemas.place import LookupResult, NotFoundResult
+from services.place_service import run_lookup
 
 router = APIRouter(prefix="/places", tags=["places"])
 

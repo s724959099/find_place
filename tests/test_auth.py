@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
-from config import Settings
-from schemas import Token
+from core.config import Settings
+from schemas.auth import Token
 from tests.fakes import SAMPLE_URL, FakeFetcher, IsolatedSettings, login
 
 

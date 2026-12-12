@@ -2,10 +2,10 @@
 
 import pytest
 
-from ai import Candidate
-from errors import UpstreamError
-from locate import google_query, locate
-from media import PostMedia
+from clients.ai_client import Candidate
+from clients.instagram import PostMedia
+from core.errors import UpstreamError
+from services.locate import google_query, locate
 from tests.fakes import CAPTION_HIT, SAMPLE_CAPTION, FakeFinder
 
 FRAME_HIT = Candidate(
