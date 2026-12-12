@@ -35,7 +35,7 @@ def problem_body(status: int, code: str, detail: str, **extensions: Any) -> dict
     return body | jsonable_encoder(extensions)
 
 
-class ApiProblem(Exception):
+class ApiException(Exception):
     """Raise anywhere in a request to answer with a problem document."""
 
     def __init__(
@@ -72,7 +72,7 @@ def responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
 def install(app: FastAPI) -> None:
     # The decorator form keeps each handler's own exception type; add_exception_handler is
     # typed for handlers that accept any Exception.
-    app.exception_handler(ApiProblem)(_api_problem)
+    app.exception_handler(ApiException)(_api_exception)
     app.exception_handler(RequestValidationError)(_validation)
     app.exception_handler(StarletteHTTPException)(_http)
     app.exception_handler(UpstreamError)(_upstream)
@@ -80,7 +80,7 @@ def install(app: FastAPI) -> None:
     _document_problem_media_type(app)
 
 
-def _api_problem(request: Request, error: ApiProblem) -> JSONResponse:
+def _api_exception(request: Request, error: ApiException) -> JSONResponse:
     return JSONResponse(
         error.body, status_code=error.status, headers=error.headers, media_type=MEDIA_TYPE
     )

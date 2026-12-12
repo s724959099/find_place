@@ -57,7 +57,7 @@ def test_wrong_password_is_401_problem(client: TestClient) -> None:
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_place_not_found_problem_keeps_lookup_context(
+def test_place_not_found_exception_keeps_lookup_context(
     client: TestClient, alice: dict[str, str], finder: FakeFinder
 ) -> None:
     finder.results.update(caption=None, frames=None)

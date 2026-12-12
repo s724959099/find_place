@@ -4,8 +4,8 @@ from fastapi import APIRouter, Query
 
 from api import problems
 from api.deps import CurrentUser, DbDep
-from api.places import not_found_problem
-from api.problems import ApiProblem
+from api.places import not_found_exception
+from api.problems import ApiException
 from models.lookup import Lookup
 from schemas.lookup import LookupRecord, LookupResponse, LookupSummary, Page
 from schemas.place import LookupResult
@@ -37,12 +37,12 @@ def my_lookup(lookup_id: int, user: CurrentUser, db: DbDep) -> LookupRecord:
     """Always `200` for your own lookup; `status_code` says what the lookup itself answered."""
     row = owned_lookup(db, user, lookup_id)
     if row is None:
-        raise ApiProblem(404, "lookup_not_found", f"You have no lookup {lookup_id}.")
+        raise ApiException(404, "lookup_not_found", f"You have no lookup {lookup_id}.")
     result = stored_result(row)
     response = (
         LookupResponse(**result.model_dump(), lookup_id=row.id, cached=False)
         if isinstance(result, LookupResult)
-        else Problem.model_validate(not_found_problem(result, row.id, cached=False).body)
+        else Problem.model_validate(not_found_exception(result, row.id, cached=False).body)
     )
     return LookupRecord(**_summary(row).model_dump(), response=response)
 

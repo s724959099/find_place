@@ -14,7 +14,7 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.problems import ApiProblem
+from api.problems import ApiException
 from clients.ai_client import OpenRouterClient
 from clients.google_places import GooglePlacesClient
 from clients.instagram import fetch_post
@@ -106,11 +106,13 @@ def _current_user(
     token: Annotated[str | None, Depends(oauth2_scheme)], db: DbDep, settings: SettingsDep
 ) -> User:
     if token is None:
-        raise ApiProblem(401, "not_authenticated", "Sign in with Authorize first.", headers=BEARER)
+        raise ApiException(
+            401, "not_authenticated", "Sign in with Authorize first.", headers=BEARER
+        )
     try:
         return user_from_token(db, token, settings)
     except InvalidToken:
-        raise ApiProblem(
+        raise ApiException(
             401, "invalid_token", "The token is invalid or expired.", headers=BEARER
         ) from None
 
@@ -118,8 +120,8 @@ def _current_user(
 CurrentUser = Annotated[User, Depends(_current_user)]
 
 
-def rate_limited(retry_after: int) -> ApiProblem:
-    return ApiProblem(
+def rate_limited(retry_after: int) -> ApiException:
+    return ApiException(
         429,
         "rate_limited",
         f"Too many requests; retry in {retry_after} seconds.",
