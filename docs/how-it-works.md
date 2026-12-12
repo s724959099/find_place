@@ -87,6 +87,6 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 | `src/models/` | 資料表定義：`user`、`lookup`；`create_tables` 建表 |
 | `src/schemas/` | Pydantic 請求與回應形狀：`place`、`lookup`、`auth`、`problem` |
 | `src/api/deps.py` | FastAPI 依賴：設定、資料庫、外部服務、目前使用者、次數上限；共用的用 `scope="lifespan"` 在啟動時建一次、關閉時收掉 |
-| `src/api/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
+| `src/api/exceptions.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
 | `src/api/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
 | `src/main.py` | 建立 `app`、掛路由與錯誤格式 |

@@ -14,7 +14,7 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.problems import ApiException
+from api.exceptions import ApiException
 from clients.ai_client import OpenRouterClient
 from clients.google_places import GooglePlacesClient
 from clients.instagram import fetch_post
