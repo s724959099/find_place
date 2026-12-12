@@ -1,6 +1,9 @@
 """Cheapest stage first; stop at the first hit; never trust an address the post did not contain."""
 
+import pytest
+
 from ai import Candidate
+from errors import UpstreamError
 from locate import google_query, locate
 from media import PostMedia
 from tests.fakes import CAPTION_HIT, SAMPLE_CAPTION, FakeFinder
@@ -122,3 +125,34 @@ def test_too_vague_caption_match_is_not_a_hit() -> None:
 
     assert result.candidate is None
     assert stages(result)[0] == ("caption", True, False)
+
+
+def test_a_failed_caption_stage_does_not_stop_the_frames_stage() -> None:
+    finder = FakeFinder(frames=FRAME_HIT)
+    finder.stage_errors["caption"] = UpstreamError("openrouter", 200)
+
+    result = locate(media(), finder)
+
+    assert result.found_by == "frames"
+    assert finder.calls == ["caption", "frames"]
+    assert stages(result) == [("caption", True, False), ("frames", True, True)]
+
+
+def test_an_outage_is_raised_when_no_later_stage_finds_anything() -> None:
+    finder = FakeFinder()
+    finder.stage_errors["caption"] = UpstreamError("openrouter", 200)
+
+    with pytest.raises(UpstreamError):
+        locate(media(), finder)
+
+    assert finder.calls == ["caption", "frames"]
+
+
+def test_a_hit_wins_over_a_failure_in_the_stage_that_ran_after_it() -> None:
+    finder = FakeFinder(caption=CAPTION_HIT)
+    finder.stage_errors["frames"] = UpstreamError("openrouter", 500)
+
+    result = locate(media(), finder)
+
+    assert result.found_by == "caption"
+    assert finder.calls == ["caption"]

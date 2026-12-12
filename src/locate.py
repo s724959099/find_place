@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from ai import Candidate
+from errors import UpstreamError
 from media import PostMedia
 
 Stage = Literal["caption", "frames"]
@@ -53,15 +54,22 @@ def locate(media: PostMedia, finder: AddressFinder) -> LocateResult:
         (caption, bool(media.caption.strip()), ask_caption),
         (frames, bool(media.frames), lambda: finder.find_in_frames(media.frames)),
     )
+    outage: UpstreamError | None = None
     for report, available, run in attempts:
         if not available:
             continue
         report.ran = True
-        candidate = run()
+        try:
+            candidate = run()
+        except UpstreamError as error:
+            outage = outage or error  # one stage being down must not hide the next stage
+            continue
         if candidate is not None:
             report.hit = True
             result.candidate, result.found_by = candidate, report.stage
             break
+    if outage and result.candidate is None:
+        raise outage  # a miss with a failed stage is an outage, not "not found": never cache it
     return result
 
 
