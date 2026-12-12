@@ -1,12 +1,11 @@
-"""Find the place in three stages, cheapest first, stopping at the first hit.
+"""Find the place in two stages, cheapest first, stopping at the first hit.
 
 1. caption  - text model (Jev) reads the post text.
 2. frames   - vision model reads text burned into video frames.
-3. audio    - audio model listens to the voice-over.
 
 A caption answer is *grounded*: its name/address must literally appear in the caption, otherwise
-that field is dropped. Frames and audio have no text to check against; the Google lookup that
-follows is their check.
+that field is dropped. Frames have no text to check against; the Google lookup that follows is
+their check.
 """
 
 import re
@@ -16,17 +15,15 @@ from typing import Literal, Protocol
 from .ai import Candidate
 from .media import PostMedia
 
-Stage = Literal["caption", "frames", "audio"]
+Stage = Literal["caption", "frames"]
 
 
 class AddressFinder(Protocol):
     caption_model: str
     vision_model: str
-    audio_model: str
 
     def judge_caption(self, caption: str) -> Candidate | None: ...
     def find_in_frames(self, frames: list[bytes]) -> Candidate | None: ...
-    def find_in_audio(self, audio: bytes) -> Candidate | None: ...
 
 
 @dataclass
@@ -47,8 +44,7 @@ class LocateResult:
 def locate(media: PostMedia, finder: AddressFinder) -> LocateResult:
     caption = StageReport("caption", finder.caption_model)
     frames = StageReport("frames", finder.vision_model)
-    audio = StageReport("audio", finder.audio_model)
-    result = LocateResult(None, None, [caption, frames, audio])
+    result = LocateResult(None, None, [caption, frames])
 
     def ask_caption() -> Candidate | None:
         return _grounded(finder.judge_caption(media.caption), media.caption)
@@ -56,7 +52,6 @@ def locate(media: PostMedia, finder: AddressFinder) -> LocateResult:
     attempts = (
         (caption, bool(media.caption.strip()), ask_caption),
         (frames, bool(media.frames), lambda: finder.find_in_frames(media.frames)),
-        (audio, bool(media.audio), lambda: finder.find_in_audio(media.audio or b"")),
     )
     for report, available, run in attempts:
         if not available:

@@ -4,7 +4,7 @@
 
 - 後端：Python 3.13、FastAPI、SQLite（SQLAlchemy ORM）
 - 文件與操作介面：Swagger（`/docs`），用帳號密碼登入（OAuth2 password flow）
-- AI：OpenRouter 上的便宜模型，分三關判斷（文字 → 畫面 → 口白）
+- AI：OpenRouter 上的便宜模型，分兩關判斷（文字 → 畫面）
 - 地點：Google Places API (New) Text Search
 
 怎麼做的見 [docs/how-it-works.md](docs/how-it-works.md)，資安風險與防護見 [docs/security.md](docs/security.md)。
@@ -59,7 +59,7 @@ uv run uvicorn find_place.main:create_app --factory
 |---|---|
 | 沒按 Authorize 就呼叫 lookup | `401`，`code: not_authenticated` |
 | `url` 填 `http://127.0.0.1/p/abc12/` 或 `https://instagram.com.evil.com/p/abc12/` | `422`，`code: validation_error`，`errors` 指出 `body.url`；伺服器沒有對外發出任何請求 |
-| 貼文沒提到任何地點 | `404`，`code: place_not_found`，`stages` 列出三關都跑過 |
+| 貼文沒提到任何地點 | `404`，`code: place_not_found`，`stages` 列出兩關都跑過 |
 | 一分鐘內送超過 `LOOKUP_RATE_PER_MINUTE`（預設 5）次 | `429`，`code: rate_limited`，帶 `Retry-After` |
 | 用 bob 登入讀 alice 的 `GET /lookups/{id}` | `404`，`code: lookup_not_found`（看不出那筆存不存在） |
 

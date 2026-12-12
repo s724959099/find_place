@@ -1,8 +1,8 @@
 """Request and response shapes; these are what Swagger shows."""
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, AwareDatetime, BaseModel, Field, field_validator
+from pydantic import AliasChoices, AwareDatetime, BaseModel, BeforeValidator, Field, field_validator
 
 from .ig_url import parse_post_url
 from .locate import Stage
@@ -37,7 +37,7 @@ class PlaceOut(BaseModel):
 
 
 class Evidence(BaseModel):
-    text: str = Field(description="The snippet (caption text, on-screen text or speech) used.")
+    text: str = Field(description="The snippet (caption text or on-screen text) used.")
     frame_index: int | None = Field(None, description="Which video frame, when found_by=frames.")
     extracted_name: str | None
     extracted_address: str | None
@@ -50,10 +50,19 @@ class StageOut(BaseModel):
     hit: bool
 
 
+def _without_retired_stages(stages: Any) -> Any:
+    """Rows stored while a voice-over stage existed still list it; that stage is gone."""
+    if isinstance(stages, list):
+        return [s for s in stages if not (isinstance(s, dict) and s.get("stage") == "audio")]
+    return stages
+
+
+Stages = Annotated[list[StageOut], BeforeValidator(_without_retired_stages)]
+
+
 class MediaOut(BaseModel):
     caption_chars: int
     frames: int
-    audio_seconds: float | None
 
 
 class LookupResult(BaseModel):
@@ -64,7 +73,7 @@ class LookupResult(BaseModel):
     place: PlaceOut
     found_by: Stage
     evidence: Evidence
-    stages: list[StageOut]
+    stages: Stages
     media: MediaOut
 
 
@@ -80,7 +89,7 @@ class NotFoundResult(BaseModel):
     code: NotFoundCode = Field(validation_alias=AliasChoices("code", "detail"))
     shortcode: str
     reason: str
-    stages: list[StageOut] = []
+    stages: Stages = []
 
 
 class LookupSummary(BaseModel):

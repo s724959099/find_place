@@ -49,13 +49,11 @@ class OpenRouterClient:
         api_key: str,
         caption_model: str,
         vision_model: str,
-        audio_model: str,
         http: httpx.Client | None = None,
     ) -> None:
         self._api_key = api_key
         self.caption_model = caption_model
         self.vision_model = vision_model
-        self.audio_model = audio_model
         self._http = http or httpx.Client(timeout=TIMEOUT)
 
     def close(self) -> None:
@@ -88,19 +86,6 @@ class OpenRouterClient:
         if candidate:
             candidate.frame_index = index
         return candidate
-
-    def find_in_audio(self, audio: bytes) -> Candidate | None:
-        parts = [
-            {
-                "type": "text",
-                "text": "This is the post's voice-over. Listen for the place name or address.",
-            },
-            {
-                "type": "input_audio",
-                "input_audio": {"data": base64.b64encode(audio).decode(), "format": "mp3"},
-            },
-        ]
-        return self._candidate(self._ask(self.audio_model, parts))
 
     def _ask(self, model: str, parts: list[dict[str, Any]]) -> dict[str, Any] | None:
         """Return the model's JSON object, None if it answered in the wrong shape.
