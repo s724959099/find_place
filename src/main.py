@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from api import auth, lookups, meta, places, problems
+from api import auth, exceptions, lookups, meta, places
 
 DESCRIPTION = """
 Paste a public Instagram post URL and get back the place it is about.
@@ -20,7 +20,7 @@ app.include_router(meta.router)
 app.include_router(auth.router)
 app.include_router(places.router)
 app.include_router(lookups.router)
-problems.install(app)
+exceptions.install(app)
 
 
 if __name__ == "__main__":

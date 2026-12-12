@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends
 
-from api import problems
+from api import exceptions
 from api.deps import BEARER, DbDep, LoginForm, SettingsDep, limit_logins
-from api.problems import ApiException
+from api.exceptions import ApiException
 from core.security import create_token
 from schemas.auth import Token
 from services.auth_service import authenticate
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     "/token",
     summary="Sign in",
     dependencies=[Depends(limit_logins)],
-    responses=problems.responses(401, 422, 429),
+    responses=exceptions.responses(401, 422, 429),
 )
 def login(form: LoginForm, db: DbDep, settings: SettingsDep) -> Token:
     """OAuth2 password flow; Swagger's **Authorize** button calls this for you."""

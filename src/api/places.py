@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
-from api import problems
+from api import exceptions
 from api.deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
-from api.problems import ApiException
+from api.exceptions import ApiException
 from core.instagram_url import parse_post_url
 from schemas.lookup import LookupResponse
 from schemas.place import LookupResult, NotFoundResult
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/places", tags=["places"])
     "/lookup",
     summary="Find the place an Instagram post is about",
     response_model=LookupResponse,
-    responses=problems.responses(401, 404, 422, 429, 502),
+    responses=exceptions.responses(401, 404, 422, 429, 502),
 )
 def lookup_place(
     body: CountedLookup,

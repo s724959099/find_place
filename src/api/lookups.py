@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from api import problems
+from api import exceptions
 from api.deps import CurrentUser, DbDep
+from api.exceptions import ApiException
 from api.places import not_found_exception
-from api.problems import ApiException
 from models.lookup import Lookup
 from schemas.lookup import LookupRecord, LookupResponse, LookupSummary, Page
 from schemas.place import LookupResult
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/lookups", tags=["history"])
 MAX_PAGE = 100
 
 
-@router.get("", summary="My lookups, newest first", responses=problems.responses(401, 422))
+@router.get("", summary="My lookups, newest first", responses=exceptions.responses(401, 422))
 def my_lookups(
     user: CurrentUser,
     db: DbDep,
@@ -31,7 +31,7 @@ def my_lookups(
 @router.get(
     "/{lookup_id}",
     summary="One of my lookups",
-    responses=problems.responses(401, 404, 422),
+    responses=exceptions.responses(401, 404, 422),
 )
 def my_lookup(lookup_id: int, user: CurrentUser, db: DbDep) -> LookupRecord:
     """Always `200` for your own lookup; `status_code` says what the lookup itself answered."""
