@@ -139,7 +139,7 @@ def limit_logins(
 
 
 def _counted_lookup(
-    resources: ResourcesDep, user: CurrentUser, body: LookupRequest
+    limiter: LookupLimiter, user: CurrentUser, body: LookupRequest
 ) -> LookupRequest:
     """Counts a lookup only after the body validated, so a rejected URL costs no quota."""
     _hit(limiter, f"lookup:{user.id}")

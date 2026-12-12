@@ -96,7 +96,6 @@ class IsolatedSettings(Settings):
     model_config = SettingsConfigDict(env_file=None)
 
 
-
 def login(client: TestClient, username: str, password: str) -> dict[str, str]:
     response = client.post("/auth/token", data={"username": username, "password": password})
     assert response.status_code == 200, response.text
