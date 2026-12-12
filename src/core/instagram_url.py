@@ -14,25 +14,25 @@ ALLOWED_HOSTS = frozenset({"instagram.com", "www.instagram.com", "m.instagram.co
 POST_PATH = re.compile(r"^/(?:[A-Za-z0-9._]{1,30}/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,40})/?$")
 
 
-class InvalidInstagramUrl(ValueError):
+class InvalidInstagramUrlError(ValueError):
     """The input is not a public Instagram post or reel URL."""
 
 
 def parse_post_url(url: str) -> str:
-    """Return the post shortcode, or raise :class:`InvalidInstagramUrl`."""
+    """Return the post shortcode, or raise :class:`InvalidInstagramUrlError`."""
     url = url.strip()
     if not url or len(url) > MAX_URL_LENGTH:
-        raise InvalidInstagramUrl("URL is empty or too long")
+        raise InvalidInstagramUrlError("URL is empty or too long")
     parts = urlsplit(url)
     if parts.scheme.lower() not in {"http", "https"}:
-        raise InvalidInstagramUrl("URL must use http or https")
+        raise InvalidInstagramUrlError("URL must use http or https")
     if parts.username or parts.password or parts.port is not None:
-        raise InvalidInstagramUrl("URL must not contain credentials or a port")
+        raise InvalidInstagramUrlError("URL must not contain credentials or a port")
     if (parts.hostname or "") not in ALLOWED_HOSTS:
-        raise InvalidInstagramUrl("URL must be on instagram.com")
+        raise InvalidInstagramUrlError("URL must be on instagram.com")
     match = POST_PATH.match(parts.path)
     if match is None:
-        raise InvalidInstagramUrl("URL must point to a post: instagram.com/p/<code>/")
+        raise InvalidInstagramUrlError("URL must point to a post: instagram.com/p/<code>/")
     return match.group(1)
 
 

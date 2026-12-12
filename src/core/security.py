@@ -13,7 +13,7 @@ hasher = PasswordHash.recommended()  # Argon2id
 DUMMY_HASH = hasher.hash("timing-equalizer")
 
 
-class InvalidToken(Exception):
+class InvalidTokenError(Exception):
     """The bearer token is malformed, forged, expired or names an unknown user."""
 
 
@@ -26,7 +26,7 @@ def create_token(username: str, settings: Settings) -> str:
 
 
 def decode_token(token: str, settings: Settings) -> str:
-    """The username a valid token names; anything else raises InvalidToken."""
+    """The username a valid token names; anything else raises InvalidTokenError."""
     try:
         claims = jwt.decode(
             token,
@@ -35,5 +35,5 @@ def decode_token(token: str, settings: Settings) -> str:
             options={"require": ["exp", "sub"]},
         )
     except jwt.PyJWTError:
-        raise InvalidToken from None
+        raise InvalidTokenError from None
     return claims["sub"]

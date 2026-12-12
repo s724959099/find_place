@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from clients.google_places import Place
-from clients.instagram import PostMedia, PostUnavailable
+from clients.instagram import PostMedia, PostUnavailableError
 from core.database import utcnow
 from core.instagram_url import canonical_post_url
 from models.lookup import Lookup
@@ -123,7 +123,7 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
     with tempfile.TemporaryDirectory(prefix="find_place_") as workdir:
         try:
             media = services.fetch(shortcode, Path(workdir))
-        except PostUnavailable as error:
+        except PostUnavailableError as error:
             # Instagram may only be rate limiting us; do not pin this answer in the cache.
             return NotFoundResult(
                 code="post_unavailable", shortcode=shortcode, reason=str(error)

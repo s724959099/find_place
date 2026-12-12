@@ -21,7 +21,7 @@ from clients.instagram import fetch_post
 from core.config import Settings, get_settings
 from core.database import make_engine, make_sessionmaker
 from core.rate_limit import RateLimiter
-from core.security import InvalidToken
+from core.security import InvalidTokenError
 from models import create_tables
 from models.user import User
 from schemas.lookup import LookupRequest
@@ -111,7 +111,7 @@ def _current_user(
         )
     try:
         return user_from_token(db, token, settings)
-    except InvalidToken:
+    except InvalidTokenError:
         raise ApiException(
             401, "invalid_token", "The token is invalid or expired.", headers=BEARER
         ) from None
