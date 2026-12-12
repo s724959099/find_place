@@ -4,10 +4,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from find_place.ai import Candidate
-from find_place.errors import UpstreamError
-from find_place.places import GooglePlacesClient
-from find_place.service import Services
+from ai import Candidate
+from errors import UpstreamError
+from places import GooglePlacesClient
+from service import Services
 from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 

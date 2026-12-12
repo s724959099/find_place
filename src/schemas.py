@@ -4,9 +4,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AliasChoices, AwareDatetime, BaseModel, BeforeValidator, Field, field_validator
 
-from .ig_url import parse_post_url
-from .locate import Stage
-from .problems import Problem
+from ig_url import parse_post_url
+from locate import Stage
+from problems import Problem
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 

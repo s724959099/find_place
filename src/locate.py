@@ -12,8 +12,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from .ai import Candidate
-from .media import PostMedia
+from ai import Candidate
+from media import PostMedia
 
 Stage = Literal["caption", "frames"]
 

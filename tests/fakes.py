@@ -6,13 +6,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic_settings import SettingsConfigDict
 
-from find_place.ai import Candidate
-from find_place.config import Settings
-from find_place.deps import get_services
-from find_place.main import create_app
-from find_place.media import PostMedia, PostUnavailable
-from find_place.places import Place
-from find_place.service import Services
+from ai import Candidate
+from config import Settings
+from deps import get_services
+from main import create_app
+from media import PostMedia, PostUnavailable
+from places import Place
+from service import Services
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 SAMPLE_CAPTION = (
