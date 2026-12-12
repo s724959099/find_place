@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .errors import UpstreamError
+from errors import UpstreamError
 
 log = logging.getLogger(__name__)
 

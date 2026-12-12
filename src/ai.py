@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from .errors import UpstreamError
+from errors import UpstreamError
 
 log = logging.getLogger(__name__)
 

@@ -1,8 +1,8 @@
 """Cheapest stage first; stop at the first hit; never trust an address the post did not contain."""
 
-from find_place.ai import Candidate
-from find_place.locate import google_query, locate
-from find_place.media import PostMedia
+from ai import Candidate
+from locate import google_query, locate
+from media import PostMedia
 from tests.fakes import CAPTION_HIT, SAMPLE_CAPTION, FakeFinder
 
 FRAME_HIT = Candidate(

@@ -8,13 +8,13 @@ from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session, sessionmaker
 
-from .auth import InvalidToken, user_from_token
-from .config import Settings
-from .db import User
-from .problems import ApiProblem
-from .rate_limit import RateLimiter
-from .schemas import LookupRequest
-from .service import Services
+from auth import InvalidToken, user_from_token
+from config import Settings
+from db import User
+from problems import ApiProblem
+from rate_limit import RateLimiter
+from schemas import LookupRequest
+from service import Services
 
 BEARER = {"WWW-Authenticate": "Bearer"}
 # auto_error=False: a missing token becomes our own 401 problem, not FastAPI's default body.

@@ -17,10 +17,6 @@ dependencies = [
     "yt-dlp[curl-cffi,default]>=2026.12.6",
 ]
 
-[build-system]
-requires = ["uv_build>=0.11.17,<0.12.0"]
-build-backend = "uv_build"
-
 [dependency-groups]
 dev = [
     "pyright[nodejs]>=1.1.414",
@@ -30,11 +26,13 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q --strict-markers"
 markers = ["settings(**fields): override Settings fields before the app starts"]
 
 [tool.pyright]
 include = ["src", "tests", "scripts"]
+extraPaths = ["src"]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.13"
@@ -45,7 +43,11 @@ line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "S", "UP"]
+select = ["E", "F", "I", "B", "S", "UP", "TID"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Modules in src/ import each other by name (`from ai import OpenRouterClient`).
+ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 # pytest's plain `assert` is the test idiom; S101 only matters in shipped code.

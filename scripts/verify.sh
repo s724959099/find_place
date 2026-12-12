@@ -16,12 +16,6 @@ static_checks() {
         echo "verify: suppression comments are not allowed; fix the code instead" >&2
         exit 1
     fi
-    # Inside the package, modules import each other relatively (`from .config import ...`);
-    # only code outside the package (tests, the start command) names `find_place`.
-    if git grep -nE '^[[:space:]]*(from|import)[[:space:]]+find_place' -- 'src/find_place/*.py'; then
-        echo "verify: use relative imports inside src/find_place" >&2
-        exit 1
-    fi
 }
 
 # Copies exactly what would be committed (staged) or pushed (tracked) into a temp dir, so the

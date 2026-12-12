@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
-from find_place.config import Settings
-from find_place.schemas import Token
+from config import Settings
+from schemas import Token
 from tests.fakes import (
     SAMPLE_URL,
     FakeFetcher,
@@ -104,7 +104,7 @@ def test_login_spraying_many_usernames_is_limited_per_client(client: TestClient)
 
 
 def test_changing_demo_password_in_env_takes_effect(settings: Settings) -> None:
-    from find_place.service import Services
+    from service import Services
 
     services = Services(fetch=FakeFetcher(), finder=FakeFinder(), places=FakePlaces())
     with TestClient(make_app(settings, services)) as first:

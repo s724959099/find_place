@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from find_place.config import Settings
-from find_place.service import Services
+from config import Settings
+from service import Services
 from tests.fakes import CAPTION_HIT, FakeFetcher, FakeFinder, FakePlaces, IsolatedSettings, make_app
 
 

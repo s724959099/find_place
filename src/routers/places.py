@@ -3,11 +3,11 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from .. import problems
-from ..deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
-from ..ig_url import parse_post_url
-from ..schemas import LookupResponse, LookupResult, NotFoundResult
-from ..service import run_lookup
+import problems
+from deps import CountedLookup, CurrentUser, DbDep, ServicesDep, SettingsDep
+from ig_url import parse_post_url
+from schemas import LookupResponse, LookupResult, NotFoundResult
+from service import run_lookup
 
 router = APIRouter(prefix="/places", tags=["places"])
 

@@ -75,14 +75,14 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 
 | 檔案 | 責任 |
 |---|---|
-| `src/find_place/ig_url.py` | 網址檢查與組回網址 |
-| `src/find_place/media.py` | yt-dlp 抓貼文、PyAV 抽格（不起子行程） |
-| `src/find_place/ai.py` | OpenRouter 兩種呼叫與 JSON 解析 |
-| `src/find_place/locate.py` | 分關流程與原文比對 |
-| `src/find_place/places.py` | Google Places 呼叫 |
-| `src/find_place/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
-| `src/find_place/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
-| `src/find_place/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
-| `src/find_place/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
-| `src/find_place/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
-| `src/find_place/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |
+| `src/ig_url.py` | 網址檢查與組回網址 |
+| `src/media.py` | yt-dlp 抓貼文、PyAV 抽格（不起子行程） |
+| `src/ai.py` | OpenRouter 兩種呼叫與 JSON 解析 |
+| `src/locate.py` | 分關流程與原文比對 |
+| `src/places.py` | Google Places 呼叫 |
+| `src/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
+| `src/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
+| `src/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
+| `src/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
+| `src/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
+| `src/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |

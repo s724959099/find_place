@@ -1,4 +1,4 @@
-"""FastAPI application. Run with: uv run uvicorn find_place.main:create_app --factory"""
+"""FastAPI application. Run with: uv run uvicorn main:create_app --factory --app-dir src"""
 
 import logging
 from collections.abc import AsyncIterator, Callable
@@ -7,17 +7,17 @@ from functools import partial
 
 from fastapi import FastAPI
 
-from . import problems
-from .ai import OpenRouterClient
-from .auth import seed_demo_users
-from .config import Settings, get_settings
-from .db import make_engine, make_sessionmaker
-from .deps import RESOURCES, Resources
-from .media import fetch_post
-from .places import GooglePlacesClient
-from .rate_limit import RateLimiter
-from .routers import auth, lookups, meta, places
-from .service import Services
+import problems
+from ai import OpenRouterClient
+from auth import seed_demo_users
+from config import Settings, get_settings
+from db import make_engine, make_sessionmaker
+from deps import RESOURCES, Resources
+from media import fetch_post
+from places import GooglePlacesClient
+from rate_limit import RateLimiter
+from routers import auth, lookups, meta, places
+from service import Services
 
 log = logging.getLogger("find_place")
 LOGIN_USERNAMES_PER_CLIENT = 5
