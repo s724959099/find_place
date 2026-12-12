@@ -7,17 +7,17 @@ from functools import partial
 
 from fastapi import FastAPI
 
-from find_place import problems
-from find_place.ai import OpenRouterClient
-from find_place.auth import seed_demo_users
-from find_place.config import Settings, get_settings
-from find_place.db import make_engine, make_sessionmaker
-from find_place.deps import RESOURCES, Resources
-from find_place.media import fetch_post
-from find_place.places import GooglePlacesClient
-from find_place.rate_limit import RateLimiter
-from find_place.routers import auth, lookups, meta, places
-from find_place.service import Services
+from . import problems
+from .ai import OpenRouterClient
+from .auth import seed_demo_users
+from .config import Settings, get_settings
+from .db import make_engine, make_sessionmaker
+from .deps import RESOURCES, Resources
+from .media import fetch_post
+from .places import GooglePlacesClient
+from .rate_limit import RateLimiter
+from .routers import auth, lookups, meta, places
+from .service import Services
 
 log = logging.getLogger("find_place")
 LOGIN_USERNAMES_PER_CLIENT = 5
