@@ -1,19 +1,23 @@
 """HTTP contract: every error is RFC 9457 problem+json; history is paginated and readable."""
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from ai import OpenRouterClient
 from config import Settings
 from db import Lookup
-from deps import RESOURCES
-from main import create_app
+from deps import SettingsDep, get_services
+from places import GooglePlacesClient
 from service import Services
 from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
@@ -315,12 +319,24 @@ def test_swagger_documents_errors_as_problem_json(client: TestClient) -> None:
     }
 
 
-def test_app_survives_a_second_startup_with_its_own_clients(settings: Settings) -> None:
-    app = create_app(settings)
+def test_each_startup_opens_fresh_clients_and_shutdown_closes_them(app: FastAPI) -> None:
+    opened: list[tuple[OpenRouterClient, GooglePlacesClient]] = []
+
+    def real_services(settings: SettingsDep) -> Iterator[Services]:
+        with contextmanager(get_services)(settings) as services:
+            assert isinstance(services.finder, OpenRouterClient)
+            assert isinstance(services.places, GooglePlacesClient)
+            opened.append((services.finder, services.places))
+            yield services
+
+    def closed(clients: tuple[OpenRouterClient, GooglePlacesClient]) -> list[bool]:
+        return [client._http.is_closed for client in clients]
+
+    app.dependency_overrides[get_services] = real_services
     with TestClient(app):
         pass
+    with TestClient(app):
+        assert closed(opened[1]) == [False, False]
 
-    with TestClient(app) as client:
-        services = client.app_state[RESOURCES].services
-        assert not services.finder._http.is_closed
-        assert not services.places._http.is_closed
+    assert len(opened) == 2
+    assert closed(opened[0]) == closed(opened[1]) == [True, True]

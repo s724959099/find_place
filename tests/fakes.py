@@ -2,17 +2,13 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic_settings import SettingsConfigDict
 
 from ai import Candidate
 from config import Settings
-from deps import get_services
-from main import create_app
 from media import PostMedia, PostUnavailable
 from places import Place
-from service import Services
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
 SAMPLE_CAPTION = (
@@ -99,11 +95,6 @@ class IsolatedSettings(Settings):
 
     model_config = SettingsConfigDict(env_file=None)
 
-
-def make_app(settings: Settings, services: Services) -> FastAPI:
-    app = create_app(settings)
-    app.dependency_overrides[get_services] = lambda: services
-    return app
 
 
 def login(client: TestClient, username: str, password: str) -> dict[str, str]:

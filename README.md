@@ -27,7 +27,7 @@ cp .env.example .env
 # JWT_SECRET 填一串亂數：python -c "import secrets;print(secrets.token_urlsafe(48))"
 # DEMO_USERS 改成你自己的示範帳密，例如 alice:<密碼>,bob:<密碼>
 git config core.hooksPath .githooks   # 提交前：lint、格式、型別、金鑰；推送前：完整驗證
-uv run uvicorn main:create_app --factory --app-dir src
+uv run fastapi dev src/main.py
 ```
 
 打開 http://127.0.0.1:8000/docs 。啟動時會依 `DEMO_USERS` 建立示範帳號（帳號已存在而密碼改了，就換成新密碼；仍是 `change-me-*` 範例密碼時拒絕啟動）。

@@ -2,11 +2,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from config import Settings
+import main
+from config import Settings, get_settings
+from deps import get_services
 from service import Services
-from tests.fakes import CAPTION_HIT, FakeFetcher, FakeFinder, FakePlaces, IsolatedSettings, make_app
+from tests.fakes import CAPTION_HIT, FakeFetcher, FakeFinder, FakePlaces, IsolatedSettings
 
 
 @pytest.fixture
@@ -45,6 +48,15 @@ def services(fetcher: FakeFetcher, finder: FakeFinder, places: FakePlaces) -> Se
 
 
 @pytest.fixture
-def client(settings: Settings, services: Services) -> Iterator[TestClient]:
-    with TestClient(make_app(settings, services)) as test_client:
+def app(settings: Settings, services: Services) -> Iterator[FastAPI]:
+    """The real app with test settings and fake external services; each startup reads them."""
+    main.app.dependency_overrides[get_settings] = lambda: settings
+    main.app.dependency_overrides[get_services] = lambda: services
+    yield main.app
+    main.app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
         yield test_client

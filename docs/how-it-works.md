@@ -82,7 +82,7 @@ IG 貼文沒有公開 API。`yt-dlp` 不登入就能讀公開貼文的中繼資�
 | `src/places.py` | Google Places 呼叫 |
 | `src/service.py` | 一次查詢的完整流程、快取與紀錄查詢；不碰 HTTP，回傳型別化結果 |
 | `src/auth.py` | 密碼雜湊、示範帳號、權杖簽發與驗證；不依賴 FastAPI |
-| `src/deps.py` | FastAPI 依賴：設定、資料庫、目前使用者、次數上限 |
+| `src/deps.py` | FastAPI 依賴：設定、資料庫、外部服務、目前使用者、次數上限；共用的用 `scope="lifespan"` 在啟動時建一次、關閉時收掉 |
 | `src/problems.py` | 所有錯誤轉成 RFC 9457 problem 文件 |
 | `src/routers/` | 路由，一個資源一個檔：`auth`、`places`、`lookups`、`meta` |
-| `src/main.py` | 組裝：設定、外部服務、啟動與關閉（lifespan）、掛路由 |
+| `src/main.py` | 建立 `app`、掛路由與錯誤格式 |
