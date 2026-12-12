@@ -81,7 +81,7 @@ sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁�
 | GET | `/lookups/{id}` | 自己的一筆紀錄，一律 `200`；`status_code` 是當時查詢回的 200 或 404，`response` 是當時的完整回應 |
 | GET | `/health` | 存活檢查 |
 
-`502`（`code: upstream_error`）代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填、模型沒有回答），和「找不到地點」的 `404` 分開。時間欄位一律是 UTC，帶 `Z` 結尾（例如 `2026-12-11T14:15:15Z`）。
+`502`（`code: upstream_error`）代表 OpenRouter 或 Google 呼叫失敗（例如金鑰沒填、模型沒有回答）；某一關模型沒回答時，後面的關卡仍會跑，只有全部沒找到又有一關故障才回 `502`。這和「找不到地點」的 `404` 分開。時間欄位一律是 UTC，帶 `Z` 結尾（例如 `2026-12-11T14:15:15Z`）。
 
 ## 已知限制
 

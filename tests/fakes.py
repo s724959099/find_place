@@ -56,11 +56,14 @@ class FakeFinder:
         self.results = {"caption": caption, "frames": frames}
         self.calls: list[str] = []
         self.error: Exception | None = None
+        self.stage_errors: dict[str, Exception] = {}
 
     def _answer(self, stage: str) -> Candidate | None:
         self.calls.append(stage)
         if self.error:
             raise self.error
+        if stage in self.stage_errors:
+            raise self.stage_errors[stage]
         return self.results[stage]
 
     def judge_caption(self, caption: str) -> Candidate | None:
