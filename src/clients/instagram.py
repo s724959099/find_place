@@ -25,7 +25,7 @@ JPEG_QUALITY = 85
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
 
-class PostUnavailable(Exception):
+class PostUnavailableError(Exception):
     """The post cannot be read: private, deleted, image-only, or blocked by Instagram."""
 
 
@@ -55,7 +55,7 @@ def fetch_post(
         try:
             info = ydl.extract_info(canonical_post_url(shortcode), download=False)
         except DownloadError as error:
-            raise PostUnavailable(_short_reason(error)) from error
+            raise PostUnavailableError(_short_reason(error)) from error
         caption = (info or {}).get("description") or ""
         duration = (info or {}).get("duration")
         media = PostMedia(shortcode=shortcode, caption=caption)

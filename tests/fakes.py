@@ -7,7 +7,7 @@ from pydantic_settings import SettingsConfigDict
 
 from clients.ai_client import Candidate
 from clients.google_places import Place
-from clients.instagram import PostMedia, PostUnavailable
+from clients.instagram import PostMedia, PostUnavailableError
 from core.config import Settings
 
 SAMPLE_URL = "https://www.instagram.com/p/C-jfnszynMf/"
@@ -40,7 +40,7 @@ class FakeFetcher:
     def __call__(self, shortcode: str, workdir: Path) -> PostMedia:
         self.calls.append(shortcode)
         if self.unavailable:
-            raise PostUnavailable("no video in this post")
+            raise PostUnavailableError("no video in this post")
         return self.media
 
 

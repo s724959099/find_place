@@ -19,7 +19,7 @@ class LookupRequest(BaseModel):
     @field_validator("url")
     @classmethod
     def must_be_instagram_post(cls, value: str) -> str:
-        parse_post_url(value)  # raises InvalidInstagramUrl (a ValueError) -> HTTP 422
+        parse_post_url(value)  # raises InvalidInstagramUrlError (a ValueError) -> HTTP 422
         return value
 
 

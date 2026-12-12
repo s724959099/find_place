@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import Settings
-from core.security import DUMMY_HASH, InvalidToken, decode_token, hasher
+from core.security import DUMMY_HASH, InvalidTokenError, decode_token, hasher
 from models.user import User
 
 
@@ -40,5 +40,5 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
 def user_from_token(db: Session, token: str, settings: Settings) -> User:
     user = db.scalar(select(User).where(User.username == decode_token(token, settings)))
     if user is None:
-        raise InvalidToken
+        raise InvalidTokenError
     return user

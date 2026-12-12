@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.instagram_url import InvalidInstagramUrl, canonical_post_url, parse_post_url
+from core.instagram_url import InvalidInstagramUrlError, canonical_post_url, parse_post_url
 
 
 @pytest.mark.parametrize(
@@ -41,7 +41,7 @@ def test_accepts_post_and_reel_urls(url: str, shortcode: str) -> None:
     ],
 )
 def test_rejects_everything_else(url: str) -> None:
-    with pytest.raises(InvalidInstagramUrl):
+    with pytest.raises(InvalidInstagramUrlError):
         parse_post_url(url)
 
 
