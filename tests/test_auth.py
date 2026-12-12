@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, text
 
 from find_place.config import Settings
 from find_place.schemas import Token
-from tests.conftest import (
+from tests.fakes import (
     SAMPLE_URL,
     FakeFetcher,
     FakeFinder,
@@ -25,8 +25,9 @@ def test_demo_user_gets_bearer_token(client: TestClient) -> None:
     response = client.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
 
     assert response.status_code == 200
-    token = Token.model_validate(response.json())  # token_type must be the literal "bearer"
-    assert token.access_token
+    body = response.json()
+    # Round-tripping through the schema fails on a missing field or a token_type other than bearer.
+    assert Token.model_validate(body).model_dump() == body
 
 
 def test_wrong_password_and_unknown_user_look_the_same(client: TestClient) -> None:

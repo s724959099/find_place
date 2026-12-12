@@ -74,22 +74,26 @@ def fetch_post(
     video = next(workdir.glob("video.*"), None)
     if video is None:
         return media
-    media.frames, media.audio = split_video(video, interval, max_frames)
+    media.frames, media.audio = split_video(video, interval, max_frames, max_video_seconds)
     if media.duration is None:
-        media.duration = _duration(video)
+        media.duration = video_duration(video)
     return media
 
 
-def split_video(video: Path, interval: float, max_frames: int) -> tuple[list[bytes], bytes | None]:
+def split_video(
+    video: Path, interval: float, max_frames: int, max_seconds: float
+) -> tuple[list[bytes], bytes | None]:
     """Decode in process with PyAV (FFmpeg's libraries), so no external program is started.
 
-    A failed stage (audio-only file, damaged video) just yields nothing for that stage; the
-    caption has already been read and the other stage can still run.
+    Decoding stops at ``max_seconds`` of media time, which bounds the work even when the post
+    metadata had no duration to reject the video before download. A failed stage (audio-only
+    file, damaged video) just yields nothing for that stage; the caption has already been read
+    and the other stage can still run.
     """
-    return _frames(video, interval, max_frames), _audio(video)
+    return _frames(video, interval, max_frames, max_seconds), _audio(video, max_seconds)
 
 
-def _frames(video: Path, interval: float, max_frames: int) -> list[bytes]:
+def _frames(video: Path, interval: float, max_frames: int, max_seconds: float) -> list[bytes]:
     # Keep the first frame (titles usually appear at t=0), then one every `interval` seconds.
     frames: list[bytes] = []
     last_kept: float | None = None
@@ -101,6 +105,8 @@ def _frames(video: Path, interval: float, max_frames: int) -> list[bytes]:
             stream.thread_type = "AUTO"
             for frame in container.decode(stream):
                 at = frame.time
+                if at is not None and at > max_seconds:
+                    break
                 if at is None or (last_kept is not None and at - last_kept < interval):
                     continue
                 last_kept = at
@@ -121,7 +127,7 @@ def _jpeg(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-def _audio(video: Path) -> bytes | None:
+def _audio(video: Path, max_seconds: float) -> bytes | None:
     """The voice-over as 16 kHz mono 32 kbps MP3, small enough to send to the speech model."""
     buffer = io.BytesIO()
     try:
@@ -135,6 +141,8 @@ def _audio(video: Path) -> bytes | None:
                     format=stream.format.name, layout="mono", rate=AUDIO_RATE
                 )
                 for frame in source.decode(source.streams.audio[0]):
+                    if frame.time is not None and frame.time > max_seconds:
+                        break
                     for chunk in resampler.resample(frame):
                         target.mux(stream.encode(chunk))
                 for chunk in resampler.resample(None):
@@ -146,7 +154,8 @@ def _audio(video: Path) -> bytes | None:
     return buffer.getvalue() or None
 
 
-def _duration(video: Path) -> float | None:
+def video_duration(video: Path) -> float | None:
+    """Length in seconds from the container header, for posts whose metadata lacks it."""
     try:
         with av.open(str(video)) as container:
             if container.duration is None:

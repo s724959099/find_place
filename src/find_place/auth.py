@@ -1,4 +1,4 @@
-"""Password hashing, demo users and JWT access tokens. FastAPI wiring lives in app.deps."""
+"""Password hashing, demo users and JWT access tokens. FastAPI wiring lives in find_place.deps."""
 
 from datetime import UTC, datetime, timedelta
 

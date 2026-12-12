@@ -1,6 +1,7 @@
 """The pre-commit secret scan must block real-looking keys and any .env file."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_secrets.py"
+GIT = shutil.which("git") or "git"  # absolute path, so the hook test runs the git we expect
 
 # Built at runtime so this test file itself never contains a key-shaped literal.
 FAKE_GOOGLE_KEY = "AIza" + "Sy" + "A" * 33
@@ -20,7 +22,7 @@ ISOLATED_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=ISOLATED_ENV)
+    subprocess.run([GIT, *args], cwd=repo, check=True, capture_output=True, env=ISOLATED_ENV)
 
 
 @pytest.fixture
@@ -107,7 +109,7 @@ def _install_hook(repo: Path) -> None:
 
 def _commit(repo: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", "commit", "-m", "change"],
+        [GIT, "commit", "-m", "change"],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -116,7 +118,7 @@ def _commit(repo: Path) -> subprocess.CompletedProcess[str]:
 
 
 def _has_commits(repo: Path) -> bool:
-    log = subprocess.run(["git", "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
+    log = subprocess.run([GIT, "log"], cwd=repo, capture_output=True, env=ISOLATED_ENV)
     return log.returncode == 0
 
 
@@ -155,3 +157,16 @@ def test_hook_blocks_a_force_added_env_file(repo: Path) -> None:
     assert result.returncode != 0
     assert ".env" in result.stdout + result.stderr
     assert not _has_commits(repo)
+
+
+def test_symlink_is_scanned_as_its_target_path_not_followed(tmp_path: Path) -> None:
+    # Git stores a symlink as its target path; following it would scan files outside the commit.
+    outside = tmp_path / "outside.py"
+    outside.write_text(f'KEY = "{FAKE_GOOGLE_KEY}"\n')
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    (snapshot / "link.py").symlink_to("../outside.py")
+
+    result = _scan(snapshot)
+
+    assert result.returncode == 0, result.stdout

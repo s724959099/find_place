@@ -51,4 +51,4 @@ select = ["E", "F", "I", "B", "S", "UP"]
 # pytest's plain `assert` is the test idiom; S101 only matters in shipped code.
 "tests/*" = ["S101"]
 # This test exercises the real git pre-commit hook, so it has to run git itself.
-"tests/test_secret_scan.py" = ["S101", "S603", "S607"]
+"tests/test_secret_scan.py" = ["S603"]

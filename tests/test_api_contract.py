@@ -15,7 +15,7 @@ from find_place.db import Lookup
 from find_place.deps import RESOURCES
 from find_place.main import create_app
 from find_place.service import Services
-from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
+from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 PROBLEM = "application/problem+json"
 

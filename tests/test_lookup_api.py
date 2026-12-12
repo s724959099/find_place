@@ -8,7 +8,7 @@ from find_place.ai import Candidate
 from find_place.errors import UpstreamError
 from find_place.places import GooglePlacesClient
 from find_place.service import Services
-from tests.conftest import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
+from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
 
 
 @pytest.fixture

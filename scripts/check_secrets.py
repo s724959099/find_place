@@ -9,6 +9,7 @@ SNAPSHOT_DIR holds a copy of the files to check: `scripts/verify.sh` exports the
 Exit code 1 lists each finding as ``path:line  kind``; the secret value itself is never printed.
 """
 
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -54,11 +55,17 @@ def scan_path_policy(path: str) -> list[Finding]:
 
 
 def snapshot_files(root: Path) -> list[tuple[str, bytes]]:
-    return [
-        (path.relative_to(root).as_posix(), path.read_bytes())
-        for path in sorted(root.rglob("*"))
-        if path.is_file()
-    ]
+    """Every file under root; a symlink is read as its target path, the way git stores it."""
+    files = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            content = os.readlink(path).encode()
+        elif path.is_file():
+            content = path.read_bytes()
+        else:
+            continue
+        files.append((path.relative_to(root).as_posix(), content))
+    return files
 
 
 def scan(files: list[tuple[str, bytes]]) -> list[Finding]:
