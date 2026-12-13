@@ -56,6 +56,7 @@ ban-relative-imports = "all"
 "tests/*" = ["S101", "TID251"]
 # This test exercises the real git pre-commit hook, so it has to run git itself.
 "tests/test_secret_scan.py" = ["S603"]
+"tests/test_omp_untracked.py" = ["S603"]
 
 # Import direction: only `api` (and main.py and tests) may import `api`.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

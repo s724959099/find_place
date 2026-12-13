@@ -16,6 +16,7 @@ static_checks() {
         echo "verify: suppression comments are not allowed; fix the code instead" >&2
         exit 1
     fi
+    sh scripts/check_omp_untracked.sh
 }
 
 # Copies exactly what would be committed (staged) or pushed (tracked) into a temp dir, so the
