@@ -66,7 +66,7 @@ uv run python src/main.py   # port 5000 by default
 ## 測試
 
 ```bash
-sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 noqa 與 type ignore 註解）+ pytest + 全 repo 金鑰掃描
+sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 noqa 與 type ignore 註解）+ pytest + 全 repo 金鑰掃描 + 擋住 `.omp/` 檔進 Git
 ```
 
 測試不連網、不花錢：OpenRouter 與 Google 用假傳輸層驗證送出的格式；影片切割用 PyAV 現場產生的測試影片。
