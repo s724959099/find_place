@@ -9,6 +9,21 @@
 
 怎麼做的見 [docs/how-it-works.md](docs/how-it-works.md)，資安風險與防護見 [docs/security.md](docs/security.md)。
 
+## 程式結構
+
+程式在 `src/`，依責任分成六個套件；只有 `api` 知道 HTTP，外部服務都包在 `clients` 後面，測試時換成假的。
+
+| 套件 | 責任 |
+|---|---|
+| `api` | 路由、登入依賴、錯誤轉成 RFC 9457 格式 |
+| `services` | 一次查詢的流程：快取、兩關判斷、問 Google、存紀錄 |
+| `clients` | 外部服務：yt-dlp 抓 IG、OpenRouter、Google Places |
+| `schemas` | 請求與回應的形狀（Pydantic） |
+| `models` | 資料表：`users`、`lookups` |
+| `core` | 設定、資料庫連線、網址驗證、密碼與權杖、次數上限 |
+
+每個檔案的責任見 [docs/how-it-works.md 的程式結構](docs/how-it-works.md#程式結構)。
+
 ## 環境需求
 
 | 項目 | 版本 | 用途 |
