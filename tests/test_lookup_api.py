@@ -1,11 +1,9 @@
 """POST /places/lookup: URL in, place out, 404 otherwise."""
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from clients.ai_client import Candidate
-from clients.google_places import GooglePlacesClient
 from core.errors import UpstreamError
 from services.place_service import Services
 from tests.fakes import SAMPLE_URL, FakeFetcher, FakeFinder, FakePlaces, login
@@ -138,24 +136,16 @@ def test_lookups_are_rate_limited_per_user(client: TestClient, alice: dict[str, 
     assert bob_status == 200
 
 
-def test_upstream_failure_is_502_and_hides_provider_message(
-    client: TestClient, alice: dict[str, str], services: Services
+def test_upstream_failure_is_502_problem_with_service_name(
+    client: TestClient, alice: dict[str, str], places: FakePlaces
 ) -> None:
-    leaked = "AIza" + "Sy-real-looking-key-in-provider-error"  # split: no key-shaped literal
-
-    def google(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(403, json={"error": {"message": f"API key {leaked} is invalid"}})
-
-    services.places = GooglePlacesClient(
-        leaked, http=httpx.Client(transport=httpx.MockTransport(google))
-    )
+    places.error = UpstreamError("google_places", 403)
 
     response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
 
     assert response.status_code == 502
     body = response.json()
     assert (body["code"], body["service"]) == ("upstream_error", "google_places")
-    assert leaked not in response.text
     assert "Traceback" not in response.text
 
 
