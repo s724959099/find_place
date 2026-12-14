@@ -29,7 +29,7 @@
 | 項目 | 版本 | 用途 |
 |---|---|---|
 | [uv](https://docs.astral.sh/uv/) | 0.8+ | 安裝 Python 3.13 與套件 |
-| ffmpeg | 6+ | 給 yt-dlp 合併影片與音軌（`brew install ffmpeg` / `apt install ffmpeg`）；抽格與抽音軌用 PyAV，在程式內解碼，不另起程式 |
+| ffmpeg | 6+ | 給 yt-dlp 處理影片格式（`brew install ffmpeg` / `apt install ffmpeg`）；抽格用 PyAV，在程式內解碼，不另起程式 |
 | OpenRouter 金鑰 | — | https://openrouter.ai/settings/keys |
 | Google Maps 金鑰 | — | Google Cloud 啟用 **Places API (New)**，金鑰限制只能用這個 API |
 

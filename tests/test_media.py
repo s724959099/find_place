@@ -7,9 +7,11 @@ from fractions import Fraction
 from pathlib import Path
 
 import av
+import pytest
 from PIL import Image
+from yt_dlp.utils import DownloadError
 
-from clients.instagram import extract_frames
+from clients.instagram import PostUnavailableError, extract_frames, fetch_post
 
 FPS = 10
 SAMPLE_RATE = 16_000
@@ -98,3 +100,57 @@ def test_decoding_stops_at_the_length_limit(tmp_path: Path) -> None:
     frames = extract_frames(clip, interval=3, max_frames=20, max_seconds=4)
 
     assert len(frames) == 2  # t = 0, 3
+
+
+class _FakeYoutubeDL:
+    """Stands in for yt_dlp.YoutubeDL: returns canned metadata, or fails the metadata call."""
+
+    info: dict[str, object] = {}
+    fail = False
+    downloaded = False
+
+    def __init__(self, options: dict[str, object]) -> None:
+        pass
+
+    def __enter__(self) -> "_FakeYoutubeDL":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def extract_info(self, url: str, download: bool) -> dict[str, object]:
+        if self.fail:
+            raise DownloadError("ERROR: [Instagram] abc: Restricted video\nmore detail")
+        return self.info
+
+    def process_ie_result(self, info: dict[str, object], download: bool) -> dict[str, object]:
+        type(self).downloaded = True
+        return info
+
+
+@pytest.fixture
+def fake_ytdlp(monkeypatch: pytest.MonkeyPatch) -> type[_FakeYoutubeDL]:
+    fake = type("Fake", (_FakeYoutubeDL,), {"info": {}, "fail": False, "downloaded": False})
+    monkeypatch.setattr("clients.instagram.yt_dlp.YoutubeDL", fake)
+    return fake
+
+
+def test_download_error_becomes_post_unavailable(
+    fake_ytdlp: type[_FakeYoutubeDL], tmp_path: Path
+) -> None:
+    fake_ytdlp.fail = True
+
+    with pytest.raises(PostUnavailableError, match="Restricted video"):
+        fetch_post("abcde", tmp_path, interval=3, max_frames=20, max_video_seconds=300)
+
+
+def test_too_long_video_keeps_the_caption_and_skips_the_download(
+    fake_ytdlp: type[_FakeYoutubeDL], tmp_path: Path
+) -> None:
+    fake_ytdlp.info = {"description": "📍高雄市苓雅區光華一路164號", "duration": 301}
+
+    media = fetch_post("abcde", tmp_path, interval=3, max_frames=20, max_video_seconds=300)
+
+    assert media.caption == "📍高雄市苓雅區光華一路164號"
+    assert media.frames == []
+    assert fake_ytdlp.downloaded is False

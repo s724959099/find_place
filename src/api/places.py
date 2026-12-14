@@ -26,7 +26,8 @@ def lookup_place(
 ) -> LookupResponse:
     """`200` with the place, or a `404` problem (`place_not_found` / `post_unavailable`).
 
-    Both are stored in your history; the same post within 24 hours is answered from it.
+    Both are stored in your history. Only `place_not_found` is reused: the same post within
+    the cache window is answered from it, while `post_unavailable` is retried every time.
     """
     outcome = run_lookup(db, user, parse_post_url(body.url), services, settings.cache_hours)
     if not isinstance(outcome.result, LookupResult):
