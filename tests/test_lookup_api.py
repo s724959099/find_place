@@ -186,3 +186,86 @@ def test_fabricated_address_never_reaches_google(
     assert response.status_code == 200
     assert places.queries == ["FAGO異法餐盒苓雅店"]
     assert response.json()["evidence"]["extracted_address"] is None
+
+
+def test_unavailable_post_is_not_cached(
+    client: TestClient, alice: dict[str, str], services: Services
+) -> None:
+    # Instagram may only be rate limiting us, so "unavailable" must be retried next time.
+    services.fetch = fetcher = FakeFetcher(unavailable=True)
+
+    first = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    second = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert first.status_code == second.status_code == 404
+    assert second.json()["cached"] is False
+    assert fetcher.calls == ["C-jfnszynMf", "C-jfnszynMf"]
+
+
+def test_place_not_found_is_cached(
+    client: TestClient, alice: dict[str, str], fetcher: FakeFetcher, finder: FakeFinder
+) -> None:
+    finder.results.update(caption=None, frames=None)
+
+    client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    second = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert second.status_code == 404
+    assert second.json()["cached"] is True
+    assert fetcher.calls == ["C-jfnszynMf"]
+
+
+@pytest.mark.settings(cache_hours=0)
+def test_cached_answer_expires_after_cache_hours(
+    client: TestClient, alice: dict[str, str], fetcher: FakeFetcher
+) -> None:
+    client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    second = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert second.json()["cached"] is False
+    assert len(fetcher.calls) == 2
+
+
+def test_google_miss_on_caption_candidate_falls_through_to_frames(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, services: Services
+) -> None:
+    from clients.google_places import Place
+    from tests.fakes import SAMPLE_PLACE
+
+    finder.results["frames"] = Candidate(name="畫面裡的店", address=None, evidence="burned text")
+
+    class PlacesByName:
+        queries: list[str] = []
+
+        def search(self, query: str) -> Place | None:
+            self.queries.append(query)
+            return SAMPLE_PLACE if "畫面裡的店" in query else None
+
+    services.places = places = PlacesByName()
+
+    response = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["found_by"] == "frames"
+    assert len(places.queries) == 2
+
+
+def test_not_found_reason_says_whether_google_refused_the_candidate(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
+) -> None:
+    places.place = None
+    refused = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).json()
+
+    assert "Google found no place" in refused["detail"]
+    assert [s["hit"] for s in refused["stages"]] == [False, False]
+    assert len(places.queries) == 1  # the frames stage found nothing, so no second paid query
+
+
+def test_not_found_reason_when_no_stage_has_a_candidate(
+    client: TestClient, alice: dict[str, str], finder: FakeFinder
+) -> None:
+    finder.results.update(caption=None, frames=None)
+
+    body = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice).json()
+
+    assert body["detail"] == "No stage found a place in the post."

@@ -9,6 +9,7 @@ their check.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -41,7 +42,13 @@ class LocateResult:
     stages: list[StageReport] = field(default_factory=list)
 
 
-def locate(media: PostMedia, finder: AddressFinder) -> LocateResult:
+def locate(
+    media: PostMedia,
+    finder: AddressFinder,
+    accept: Callable[[Candidate], bool] | None = None,
+) -> LocateResult:
+    """Run the stages in order. ``accept`` can veto a candidate (e.g. Google finds no such
+    place); a vetoed candidate is a miss, so the next stage still gets its turn."""
     caption = StageReport("caption", finder.caption_model)
     frames = StageReport("frames", finder.vision_model)
     result = LocateResult(None, None, [caption, frames])
@@ -63,7 +70,7 @@ def locate(media: PostMedia, finder: AddressFinder) -> LocateResult:
         except UpstreamError as error:
             outage = outage or error  # one stage being down must not hide the next stage
             continue
-        if candidate is not None:
+        if candidate is not None and (accept is None or accept(candidate)):
             report.hit = True
             result.candidate, result.found_by = candidate, report.stage
             break

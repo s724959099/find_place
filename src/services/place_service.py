@@ -14,6 +14,7 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from clients.ai_client import Candidate
 from clients.google_places import Place
 from clients.instagram import PostMedia, PostUnavailableError
 from core.database import utcnow
@@ -61,6 +62,9 @@ def run_lookup(
     cached = _cached(db, user, shortcode, cache_hours)
     if cached is not None:
         return LookupOutcome(cached.id, cached=True, result=stored_result(cached))
+    # End the read transaction: the fetch and AI calls below take seconds and must not hold
+    # a pooled connection while they wait.
+    db.commit()
 
     result, cacheable = _fresh_lookup(shortcode, services)
     row = Lookup(
@@ -129,15 +133,30 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
                 code="post_unavailable", shortcode=shortcode, reason=str(error)
             ), False
 
-    result = locate(media, services.finder)
+    place: Place | None = None
+    rejected = False
+
+    refused: set[str] = set()
+
+    def accept(candidate: Candidate) -> bool:
+        nonlocal place, rejected
+        query = google_query(candidate)
+        if query in refused:
+            return False  # Google already found nothing for this exact text; do not pay again
+        place = services.places.search(query)
+        if place is None:
+            refused.add(query)
+            rejected = True
+        return place is not None
+
+    result = locate(media, services.finder, accept)
     stages = [StageOut(**vars(s)) for s in result.stages]
     candidate = result.candidate
-    place = services.places.search(google_query(candidate)) if candidate else None
     if candidate is None or result.found_by is None or place is None:
         reason = (
-            "No stage found a place in the post."
-            if candidate is None
-            else "Google found no place for the extracted name or address."
+            "Google found no place for the extracted name or address."
+            if rejected
+            else "No stage found a place in the post."
         )
         return NotFoundResult(
             code="place_not_found", shortcode=shortcode, reason=reason, stages=stages
