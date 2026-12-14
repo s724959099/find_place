@@ -62,7 +62,7 @@ def fetch_post(
         if duration and duration > max_video_seconds:
             return media  # too long to download for a demo; the caption alone is still useful
         try:
-            info = ydl.process_ie_result(info, download=True)
+            ydl.process_ie_result(info, download=True)
         except DownloadError:
             return media
     video = next(workdir.glob("video.*"), None)
