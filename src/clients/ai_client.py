@@ -49,12 +49,11 @@ class OpenRouterClient:
         api_key: str,
         caption_model: str,
         vision_model: str,
-        http: httpx.Client | None = None,
     ) -> None:
         self._api_key = api_key
         self.caption_model = caption_model
         self.vision_model = vision_model
-        self._http = http or httpx.Client(timeout=TIMEOUT)
+        self._http = httpx.Client(timeout=TIMEOUT)
 
     def close(self) -> None:
         self._http.close()
