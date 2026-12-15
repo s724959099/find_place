@@ -43,6 +43,7 @@ def test_sql_in_the_username_is_just_a_wrong_username(client: TestClient, userna
     ok = client.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
     assert ok.status_code == 200
 
+
 def test_passwords_are_stored_hashed(client: TestClient, settings: Settings) -> None:
     engine = create_engine(settings.database_url)
     with engine.connect() as conn:
