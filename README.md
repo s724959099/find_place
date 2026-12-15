@@ -91,7 +91,7 @@ sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁�
 | 方法 | 路徑 | 說明 |
 |---|---|---|
 | POST | `/auth/token` | 帳號密碼換 Bearer 權杖；回應帶 `expires_in`（秒，預設 30 分鐘） |
-| POST | `/places/lookup` | IG 網址 → 地點；200 / 401 / 404 / 422 / 429 / 502 |
+| POST | `/places/lookup` | IG 網址 → 地點；200 / 401 / 404 / 422 / 429 / 502。Demo 用：body 加 `"skip_caption": true` 只看影片畫面，不讀也不寫快取 |
 | GET | `/lookups?limit=20&offset=0` | 自己的查詢紀錄，新的在前；回 `{items, total, limit, offset}`，`limit` 最多 100 |
 | GET | `/lookups/{id}` | 自己的一筆紀錄，一律 `200`；`status_code` 是當時查詢回的 200 或 404，`response` 是當時的完整回應 |
 | GET | `/health` | 存活檢查 |
