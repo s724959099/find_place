@@ -57,22 +57,29 @@ class LookupOutcome:
 
 
 def run_lookup(
-    db: Session, user: User, shortcode: str, services: Services, cache_hours: int
+    db: Session,
+    user: User,
+    shortcode: str,
+    services: Services,
+    cache_hours: int,
+    skip_caption: bool = False,
 ) -> LookupOutcome:
-    cached = _cached(db, user, shortcode, cache_hours)
+    # A demo run with the caption skipped is a different question: never answer it from, or
+    # store it as, the cache entry of a normal lookup.
+    cached = None if skip_caption else _cached(db, user, shortcode, cache_hours)
     if cached is not None:
         return LookupOutcome(cached.id, cached=True, result=stored_result(cached))
     # End the read transaction: the fetch and AI calls below take seconds and must not hold
     # a pooled connection while they wait.
     db.commit()
 
-    result, cacheable = _fresh_lookup(shortcode, services)
+    result, cacheable = _fresh_lookup(shortcode, services, skip_caption)
     row = Lookup(
         user_id=user.id,
         shortcode=shortcode,
         status_code=200 if isinstance(result, LookupResult) else 404,
         response_json=result.model_dump_json(),
-        cacheable=cacheable,
+        cacheable=cacheable and not skip_caption,
     )
     db.add(row)
     db.commit()
@@ -122,7 +129,9 @@ def _cached(db: Session, user: User, shortcode: str, cache_hours: int) -> Lookup
     )
 
 
-def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
+def _fresh_lookup(
+    shortcode: str, services: Services, skip_caption: bool = False
+) -> tuple[Result, bool]:
     """Return the result and whether it may be reused from the cache."""
     with tempfile.TemporaryDirectory(prefix="find_place_") as workdir:
         try:
@@ -149,7 +158,7 @@ def _fresh_lookup(shortcode: str, services: Services) -> tuple[Result, bool]:
             rejected = True
         return place is not None
 
-    result = locate(media, services.finder, accept)
+    result = locate(media, services.finder, accept, skip_caption=skip_caption)
     stages = [StageOut(**vars(s)) for s in result.stages]
     candidate = result.candidate
     if candidate is None or result.found_by is None or place is None:

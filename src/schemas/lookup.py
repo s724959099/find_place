@@ -15,6 +15,11 @@ class LookupRequest(BaseModel):
         description="Public Instagram post or reel URL.",
         examples=[SAMPLE_URL],
     )
+    skip_caption: bool = Field(
+        False,
+        description="For demo: skip the caption stage and find the place from video frames "
+        "only. Never read from or written to the cache.",
+    )
 
     @field_validator("url")
     @classmethod
