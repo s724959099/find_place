@@ -98,3 +98,16 @@ def test_key_only_on_another_branch_is_found(repo: Path, tmp_path: Path) -> None
 
     assert result.returncode == 1
     assert "notes.md:1" in result.stdout
+
+
+def test_export_outside_a_repository_fails_instead_of_passing_empty(tmp_path: Path) -> None:
+    if SH_PATH is None:
+        pytest.skip("sh is required")
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+
+    result = subprocess.run(
+        [SH_PATH, str(EXPORT), str(snapshot)], cwd=tmp_path, capture_output=True, env=ISOLATED_ENV
+    )
+
+    assert result.returncode != 0
