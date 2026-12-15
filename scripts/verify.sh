@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Single verification entry.
-#   sh scripts/verify.sh               lint, format, types, no suppressions, tests, secret scan of tracked files (pre-push)
+#   sh scripts/verify.sh               lint, format, types, no suppressions, tests, secret scan of tracked files and of every committed version (pre-push)
 #   sh scripts/verify.sh --pre-commit  secret scan of staged files, then lint, format, types, no suppressions
 set -e
 cd "$(dirname "$0")/.."
@@ -19,8 +19,9 @@ static_checks() {
     sh scripts/check_omp_untracked.sh
 }
 
-# Copies exactly what would be committed (staged) or pushed (tracked) into a temp dir, so the
-# scanner reads the index content rather than the working tree, and never runs git itself.
+# Copies exactly what would be committed (staged), pushed (tracked) or ever published (history)
+# into a temp dir, so the scanner reads Git's content rather than the working tree, and never
+# runs git itself.
 secret_scan() {
     snapshot=$(mktemp -d)
     trap 'rm -rf "$snapshot" "$snapshot.list"' EXIT
@@ -30,10 +31,13 @@ secret_scan() {
         # the scan would pass on an empty snapshot.
         git diff --cached --name-only --diff-filter=ACMR -z >"$snapshot.list"
         git checkout-index --stdin -z --prefix="$snapshot/" <"$snapshot.list"
+    elif [ "$1" = "history" ]; then
+        sh scripts/export_history.sh "$snapshot"
     else
         git checkout-index --all --prefix="$snapshot/"
     fi
     uv run --quiet python scripts/check_secrets.py "$snapshot"
+    rm -rf "$snapshot" "$snapshot.list"
 }
 
 if [ "$1" = "--pre-commit" ]; then
@@ -45,4 +49,5 @@ fi
 static_checks
 uv run --quiet pytest
 secret_scan tracked
+secret_scan history
 echo "verify: OK"

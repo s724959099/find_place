@@ -81,7 +81,7 @@ uv run python src/main.py   # port 5000 by default
 ## 測試
 
 ```bash
-sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 noqa 與 type ignore 註解）+ pytest + 全 repo 金鑰掃描 + 擋住 `.omp/` 檔進 Git
+sh scripts/verify.sh   # ruff lint + format check + pyright 型別檢查（禁用 noqa 與 type ignore 註解）+ pytest + 全 repo 金鑰掃描 + 所有提交過的檔案版本金鑰掃描 + 擋住 `.omp/` 檔進 Git
 ```
 
 測試不連網、不花錢：外部服務在服務層換成假的（`clients` 本身不測）。

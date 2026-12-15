@@ -1,0 +1,24 @@
+# Same single verification entry as the local pre-push hook, run on GitHub so a push from a
+# machine without the hooks installed is still checked (lint, types, tests, secret scans).
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The history secret scan reads every committed version, not just the latest tree.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: sh scripts/verify.sh

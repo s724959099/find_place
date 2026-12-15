@@ -31,6 +31,18 @@ def test_wrong_password_and_unknown_user_look_the_same(client: TestClient) -> No
     assert wrong.json() == unknown.json()
 
 
+@pytest.mark.parametrize(
+    "username",
+    ["alice' --", "alice' OR '1'='1", "x'; DROP TABLE users; --"],
+)
+def test_sql_in_the_username_is_just_a_wrong_username(client: TestClient, username: str) -> None:
+    response = client.post("/auth/token", data={"username": username, "password": "nope"})
+
+    assert response.status_code == 401
+    # The users table is intact and the real account still signs in.
+    ok = client.post("/auth/token", data={"username": "alice", "password": "pw-alice"})
+    assert ok.status_code == 200
+
 def test_passwords_are_stored_hashed(client: TestClient, settings: Settings) -> None:
     engine = create_engine(settings.database_url)
     with engine.connect() as conn:
