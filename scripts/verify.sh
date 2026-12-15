@@ -39,7 +39,8 @@ secret_scan() {
     if ! uv run --quiet python scripts/check_secrets.py "$snapshot"; then
         if [ "$1" = "history" ]; then
             # Fixing the file now does not help: the old commit still holds the value.
-            echo "These are in earlier commits (<blob>/path). Find them with" >&2
+            echo "The findings above are in earlier commits (<blob>/path); moving the value into" >&2
+            echo ".env now does not remove them. Find the commits with" >&2
             echo "  git log --branches --tags --remotes --find-object=<blob>" >&2
             echo "then revoke the key and rewrite or delete those commits before pushing." >&2
         fi
