@@ -37,6 +37,33 @@ def test_sample_post_returns_place(
     assert places.queries == ["FAGO異法餐盒苓雅店 高雄市苓雅區光華一路164號"]
 
 
+def test_skip_caption_answers_from_frames_and_never_touches_the_cache(
+    client: TestClient, alice: dict[str, str], fetcher: FakeFetcher, finder: FakeFinder
+) -> None:
+    finder.results["frames"] = Candidate(name="FAGO異法餐盒", address=None, evidence="招牌")
+    skip = {"url": SAMPLE_URL, "skip_caption": True}
+
+    client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+    first = client.post("/places/lookup", json=skip, headers=alice)
+    second = client.post("/places/lookup", json=skip, headers=alice)
+    normal = client.post("/places/lookup", json={"url": SAMPLE_URL}, headers=alice)
+
+    for response in (first, second):
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["found_by"] == "frames"
+        assert body["cached"] is False
+        assert body["stages"][0] == {
+            "stage": "caption",
+            "model": "fake/caption",
+            "ran": False,
+            "hit": False,
+        }
+    assert normal.json()["cached"] is True
+    assert normal.json()["found_by"] == "caption"
+    assert fetcher.calls == ["C-jfnszynMf"] * 3
+
+
 def test_post_without_place_is_404(
     client: TestClient, alice: dict[str, str], finder: FakeFinder, places: FakePlaces
 ) -> None:

@@ -46,9 +46,13 @@ def locate(
     media: PostMedia,
     finder: AddressFinder,
     accept: Callable[[Candidate], bool] | None = None,
+    skip_caption: bool = False,
 ) -> LocateResult:
     """Run the stages in order. ``accept`` can veto a candidate (e.g. Google finds no such
-    place); a vetoed candidate is a miss, so the next stage still gets its turn."""
+    place); a vetoed candidate is a miss, so the next stage still gets its turn.
+
+    ``skip_caption`` is for demos: it leaves the post text unread so the frames stage can be
+    shown and measured on its own."""
     caption = StageReport("caption", finder.caption_model)
     frames = StageReport("frames", finder.vision_model)
     result = LocateResult(None, None, [caption, frames])
@@ -57,7 +61,7 @@ def locate(
         return _grounded(finder.judge_caption(media.caption), media.caption)
 
     attempts = (
-        (caption, bool(media.caption.strip()), ask_caption),
+        (caption, not skip_caption and bool(media.caption.strip()), ask_caption),
         (frames, bool(media.frames), lambda: finder.find_in_frames(media.frames)),
     )
     outage: UpstreamError | None = None

@@ -28,8 +28,18 @@ def lookup_place(
 
     Both are stored in your history. Only `place_not_found` is reused: the same post within
     the cache window is answered from it, while `post_unavailable` is retried every time.
+
+    For demos, `skip_caption: true` ignores the post text so only the video frames are read;
+    such lookups never use the cache.
     """
-    outcome = run_lookup(db, user, parse_post_url(body.url), services, settings.cache_hours)
+    outcome = run_lookup(
+        db,
+        user,
+        parse_post_url(body.url),
+        services,
+        settings.cache_hours,
+        skip_caption=body.skip_caption,
+    )
     if not isinstance(outcome.result, LookupResult):
         raise not_found_exception(outcome.result, outcome.lookup_id, outcome.cached)
     return LookupResponse(

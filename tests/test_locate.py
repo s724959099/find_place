@@ -45,6 +45,16 @@ def test_frames_are_checked_when_caption_has_nothing() -> None:
     assert finder.calls == ["caption", "frames"]
 
 
+def test_skip_caption_runs_only_the_frames_stage() -> None:
+    finder = FakeFinder(caption=CAPTION_HIT, frames=FRAME_HIT)
+
+    result = locate(media(), finder, skip_caption=True)
+
+    assert result.found_by == "frames"
+    assert finder.calls == ["frames"]
+    assert stages(result) == [("caption", False, False), ("frames", True, True)]
+
+
 def test_all_stages_miss() -> None:
     finder = FakeFinder()
 
