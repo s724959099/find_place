@@ -4,7 +4,8 @@ Usage:
     python scripts/check_secrets.py SNAPSHOT_DIR
 
 SNAPSHOT_DIR holds a copy of the files to check: `scripts/verify.sh` exports the staged files
-(pre-commit) or every tracked file (pre-push) there, so this script never runs git itself.
+(pre-commit), every tracked file and every committed version (pre-push) there, so this script
+never runs git itself.
 
 Exit code 1 lists each finding as ``path:line  kind``; the secret value itself is never printed.
 """
