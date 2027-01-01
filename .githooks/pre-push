@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
-# Runs the single project verification entry declared in AGENTS.md.
-cd "$(git rev-parse --show-toplevel)" || exit 1
+# The proofs kept on this machine, then the single project verification entry declared in AGENTS.md.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+skills="$HOME/.omp/agent/skills"
+node "$skills/red-proof/scripts/red-proof.mjs" gate
+node "$skills/git-workflow/scripts/full-run.mjs" gate
+node "$skills/acceptance-film/scripts/film.mjs" gate
 exec sh scripts/verify.sh

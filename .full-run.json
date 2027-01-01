@@ -1,0 +1,1 @@
+{"none": "pre-push 的 scripts/verify.sh 每次都跑 tests/ 底下的全部 pytest"}

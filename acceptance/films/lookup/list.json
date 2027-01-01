@@ -1,0 +1,51 @@
+{
+ "title": "從貼文找到店",
+ "driver": "api",
+ "opening": ["這支影片驗三件事：找得到店、找不到會明說、別人看不到我的紀錄。", "API 和資料庫是真的。", "Instagram、AI 和 Google 地圖是替身，所以不連網、也不花錢。"],
+ "items": [
+  {
+   "id": "found", "title": "找得到店", "expect": ["回正確地址", "第二次直接用紀錄"],
+   "alone": true,
+   "scenes": [
+    { "say": "alice 貼上一篇高雄餐盒的貼文，問這家店在哪裡。",
+      "call": { "method": "POST", "path": "/places/lookup", "as": "alice", "body": { "url": "https://www.instagram.com/p/C-jfnszynMf/" } },
+      "then": "回來的地址是苓雅區光華一路，也說明是從貼文的文字找到的。",
+      "see": [{ "say": "狀態碼 200", "status": 200 }, { "say": "地址正確", "path": "place.address", "has": "苓雅區光華一路164號" }, { "say": "從文字找到", "path": "found_by", "is": "caption" }] },
+    { "say": "同一篇貼文再問一次。",
+      "call": { "method": "POST", "path": "/places/lookup", "as": "alice", "body": { "url": "https://www.instagram.com/p/C-jfnszynMf/" } },
+      "then": "這次直接用上次的答案，不用再付一次錢。",
+      "see": [{ "say": "用了紀錄", "path": "cached", "is": true }] }
+   ],
+   "met": "找得到，而且不會重複花錢。"
+  },
+  {
+   "id": "missing", "title": "找不到會明說", "expect": ["回 404 和原因", "假網址被擋下"],
+   "alone": true,
+   "scenes": [
+    { "say": "換一篇只說天氣真好的貼文，裡面沒有任何店。",
+      "call": { "method": "POST", "path": "/places/lookup", "as": "alice", "body": { "url": "https://www.instagram.com/p/NoPlace01/" } },
+      "then": "它老實說找不到，不會隨便編一個地址出來。",
+      "see": [{ "say": "狀態碼 404", "status": 404 }, { "say": "原因是找不到", "path": "code", "is": "place_not_found" }] },
+    { "say": "再給一個長得很像 Instagram 的假網址。",
+      "call": { "method": "POST", "path": "/places/lookup", "as": "alice", "body": { "url": "https://instagram.com.evil.com/p/abc12/" } },
+      "then": "它認得出不是真的，直接退回。",
+      "see": [{ "say": "狀態碼 422", "status": 422 }, { "say": "網址不合格", "path": "code", "is": "validation_error" }] }
+   ],
+   "met": "找不到就說找不到，假網址也進不來。"
+  },
+  {
+   "id": "private", "title": "別人看不到我的紀錄", "expect": ["自己讀得到", "別人讀不到"],
+   "alone": true,
+   "scenes": [
+    { "say": "alice 查一次，記下紀錄編號。她自己讀得到，再換 bob 用同一個編號去讀。",
+      "call": [
+       { "method": "POST", "path": "/places/lookup", "as": "alice", "body": { "url": "https://www.instagram.com/p/NoPlace01/" }, "keep": { "編號": "lookup_id" } },
+       { "path": "/lookups/{編號}", "as": "alice" },
+       { "path": "/lookups/{編號}", "as": "bob" }],
+      "then": "alice 讀得到，bob 得到的是找不到，連有沒有這筆都不知道。",
+      "see": [{ "say": "alice 讀得到", "status": 200, "of": 2 }, { "say": "bob 讀不到", "status": 404, "of": 3 }, { "say": "只說找不到", "path": "code", "is": "lookup_not_found", "of": 3 }] }
+   ],
+   "met": "每個人只看得到自己的紀錄。"
+  }
+ ]
+}

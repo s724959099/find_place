@@ -30,7 +30,7 @@ addopts = "-q --strict-markers"
 markers = ["settings(**fields): override Settings fields before the app starts"]
 
 [tool.pyright]
-include = ["src", "tests", "scripts"]
+include = ["src", "tests", "scripts", "acceptance"]
 extraPaths = ["src"]
 venvPath = "."
 venv = ".venv"
@@ -52,6 +52,7 @@ ban-relative-imports = "all"
 # The outermost layer may import `api` (see banned-api below).
 "src/api/*" = ["TID251"]
 "src/main.py" = ["TID251"]
+"acceptance/app.py" = ["TID251"]
 # pytest's plain `assert` is the test idiom; S101 only matters in shipped code.
 "tests/*" = ["S101", "TID251"]
 # This test exercises the real git pre-commit hook, so it has to run git itself.
